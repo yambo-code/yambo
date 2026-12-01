@@ -120,8 +120,8 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_L(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
    call WF_apply_symm_gpu(os,WF_symm2_p)
    !
    if( n_spinor==1 ) then
-     !DEV_ACC_DEBUG data present(rhotwr_p,WF_symm1_p,WF_symm2_p)
-     !DEV_ACC parallel loop
+     !
+     !DEV_ACC parallel loop async
      !DEV_CUF kernel do(1) <<<*,*>>>
      !DEV_OMPGPU target map(present,alloc:rhotwr_p,WF_symm1_p,WF_symm2_p)
      !DEV_OMPGPU teams loop
@@ -130,7 +130,6 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_L(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
        rhotwr_p(ifft)=cmplx(WF_symm1_p(ifft,1)*conjg(WF_symm2_p(ifft,1)),kind=DP)
      enddo
      !DEV_OMPGPU end target
-     !DEV_ACC_DEBUG end data
      !
      call perform_fft_3d(qs,rhotwr_p,DEV_VAR(BS_T_grp(i_T_grp)%O_tddft_L)(:,i_T_el,1,1))
      !
@@ -141,17 +140,15 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_L(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
      do i_spinor=1,n_spinor
        do j_spinor=1,n_spinor
          !
-         !DEV_ACC_DEBUG data present(rhotwr_p,WF_symm1_p,WF_symm2_p)
-         !DEV_ACC parallel loop
+         !DEV_ACC parallel loop async
          !DEV_CUF kernel do(1) <<<*,*>>>
          !DEV_OMPGPU target map(present,alloc:rhotwr_p,WF_symm1_p,WF_symm2_p)
          !DEV_OMPGPU teams loop
          !DEV_OMP parallel do default(shared), private(ifft)
-	 do ifft=1,fft_size
-	   rhotwr_p(ifft)=cmplx(WF_symm1_p(ifft,i_spinor)*conjg(WF_symm2_p(ifft,j_spinor)),kind=DP)
+         do ifft=1,fft_size
+           rhotwr_p(ifft)=cmplx(WF_symm1_p(ifft,i_spinor)*conjg(WF_symm2_p(ifft,j_spinor)),kind=DP)
          enddo
          !DEV_OMPGPU end target
-         !DEV_ACC_DEBUG end data
          !
          call perform_fft_3d(qs,rhotwr_p,DEV_VAR(BS_T_grp(i_T_grp)%O_tddft_L)(:,i_T_el,i_spinor,j_spinor))
          !
@@ -235,8 +232,7 @@ subroutine perform_fft_3d(qs,rhotw,O_x)
  !
 #else
  !
- !DEV_ACC_DEBUG data present(O_x,rhotw,fft_g_table)
- !DEV_ACC parallel loop
+ !DEV_ACC parallel loop async
  !DEV_CUF kernel do(1) <<<*,*>>>
  !DEV_OMPGPU target map(present,alloc:O_x,rhotw,fft_g_table)
  !DEV_OMPGPU teams loop
@@ -245,7 +241,6 @@ subroutine perform_fft_3d(qs,rhotw,O_x)
    O_x(ig)= cmplx(rhotw(DEV_VAR(fft_g_table)(ig,iGo)),kind=SP)
  enddo
  !DEV_OMPGPU end target
- !DEV_ACC_DEBUG end data
  !
 #endif
  !

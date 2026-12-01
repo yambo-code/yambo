@@ -85,8 +85,7 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
  call WF_apply_symm_gpu(os,WF_symm2_p)
  !
  if(n_spinor==1) then
-   !DEV_ACC_DEBUG data present(rhotwr1_p,WF_symm1_p,WF_symm2_p)
-   !DEV_ACC parallel loop
+   !DEV_ACC parallel loop async
    !DEV_CUF kernel do(1) <<<*,*>>>
    !DEV_OMPGPU target map(present,alloc:rhotwr1_p,WF_symm1_p,WF_symm2_p)
    !DEV_OMPGPU teams loop
@@ -94,14 +93,12 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
      rhotwr1_p(ifft)=conjg(WF_symm1_p(ifft,1))*WF_symm2_p(ifft,1)
    enddo
    !DEV_OMPGPU end target
-   !DEV_ACC_DEBUG end data
  endif
  !
  if(n_spinor==2) then
    do i_spinor=1,n_spinor
      do j_spinor=1,n_spinor
-       !DEV_ACC_DEBUG data present(rhotwr1_p,WF_symm1_p,WF_symm2_p)
-       !DEV_ACC parallel loop private(irhotw)
+       !DEV_ACC parallel loop async private(irhotw)
        !DEV_CUF kernel do(1) <<<*,*>>>
        !DEV_OMPGPU target map(present,alloc:rhotwr1_p,WF_symm1_p,WF_symm2_p)
        !DEV_OMPGPU teams loop private(irhotw)
@@ -110,7 +107,6 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
          rhotwr1_p(irhotw)=conjg(WF_symm1_p(ifft,i_spinor))*WF_symm2_p(ifft,j_spinor)
        enddo
        !DEV_OMPGPU end target
-       !DEV_ACC_DEBUG end data
      enddo
    enddo
  endif
@@ -128,8 +124,7 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
  call WF_apply_symm_gpu(osp_loc,WF_symm2_p)
  !
  if( n_spin==1 ) then
-   !DEV_ACC_DEBUG data present(rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
-   !DEV_ACC parallel loop
+   !DEV_ACC parallel loop async
    !DEV_CUF kernel do(1) <<<*,*>>>
    !DEV_OMPGPU target map(present,alloc:rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
    !DEV_OMPGPU teams loop
@@ -137,31 +132,30 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
      rhotwr2_p(ifft)=DEV_VAR(F_xc_mat)(ifft,1,1,1,1)*WF_symm1_p(ifft,1)*conjg(WF_symm2_p(ifft,1))
    enddo
    !DEV_OMPGPU end target
-   !DEV_ACC_DEBUG end data
  endif
  !
  if(n_sp_pol==2) then
+   !
    ! This takes into account the different conventions between the definition of the spin indexes
    ! between yambo and the derivation of fxc in spin space for magnons
    ! This happens because in the yambo convention the left indexes "v sigma_v, c sigma_c, k" are inverted
    ! with respect to the standard convention, i.e. "c sigma_c, v sigma_v, k"
    ! As a result f_\up\dn,\dn\up is in yambo f_\dn\up,\dn\up and so on
+   !
    is_yambo=os(4)
    os_yambo=is(4)
    isp_yambo=isp(4)
    osp_yambo=osp(4)
-   ! To check/fix the spinorial version 
-   !DEV_ACC_DEBUG data present(rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
-   !DEV_ACC parallel loop
+   !
+   !DEV_ACC parallel loop async
    !DEV_CUF kernel do(1) <<<*,*>>>
    !DEV_OMPGPU target map(present,alloc:rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
    !DEV_OMPGPU teams loop
    do ifft=1,fft_size
      rhotwr2_p(ifft)=DEV_VAR(F_xc_mat)(ifft,is_yambo,os_yambo,isp_yambo,osp_yambo)* &
-     &               WF_symm1_p(ifft,1)*conjg(WF_symm2_p(ifft,1))
+&                    WF_symm1_p(ifft,1)*conjg(WF_symm2_p(ifft,1))
    enddo
    !DEV_OMPGPU end target
-   !DEV_ACC_DEBUG end data
  endif
  !
  if(n_spinor==2) then
@@ -169,8 +163,8 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
      do j_spinor=1,n_spinor
        i_spinor_y=j_spinor
        j_spinor_y=i_spinor
-       !DEV_ACC_DEBUG data present(rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
-       !DEV_ACC parallel loop private(irhotw,rhotwr_tmp)
+       !
+       !DEV_ACC parallel loop async private(irhotw,rhotwr_tmp)
        !DEV_CUF kernel do(1) <<<*,*>>>
        !DEV_OMPGPU target map(present,alloc:rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
        !DEV_OMPGPU teams loop private(irhotw,rhotwr_tmp,ip_spinor,jp_spinor)
@@ -187,7 +181,6 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
          rhotwr2_p(irhotw)=rhotwr_tmp
        enddo
        !DEV_OMPGPU end target
-       !DEV_ACC_DEBUG end data
      enddo
    enddo
  endif

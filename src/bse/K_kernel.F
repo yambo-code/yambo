@@ -357,9 +357,9 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
    !
    call TDDFT_ALDA_lower_cutoff(FXC_mode)
    !
-   if (have_gpu) then
+#ifdef _GPU
      YAMBO_ALLOC_GPU_SOURCE(DEV_VAR(F_xc_mat),F_xc_mat)
-   endif
+#endif
    !
    call WF_free(WF,keep_states_to_load=.true.)
    !

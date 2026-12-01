@@ -131,7 +131,9 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_L(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
      enddo
      !DEV_OMPGPU end target
      !DEV_ACC_DEBUG end data
+     !
      call perform_fft_3d(qs,rhotwr_p,DEV_VAR(BS_T_grp(i_T_grp)%O_tddft_L)(:,i_T_el,1,1))
+     !
    endif
    !
    if(n_spinor==2) then
@@ -150,6 +152,7 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_L(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
          enddo
          !DEV_OMPGPU end target
          !DEV_ACC_DEBUG end data
+         !
          call perform_fft_3d(qs,rhotwr_p,DEV_VAR(BS_T_grp(i_T_grp)%O_tddft_L)(:,i_T_el,i_spinor,j_spinor))
          !
        enddo
@@ -173,7 +176,10 @@ subroutine perform_fft_3d(qs,rhotw,O_x)
  !
  use BS,             ONLY:BS_n_g_fxc
  use pars,           ONLY:cZERO,cONE,DP,SP,DP
- use FFT_m
+ use FFT_m,          ONLY:cufft_plan,hipfft_plan,fftw_plan
+#if defined _MKLGPU
+ use FFT_m,          ONLY:mklgpu_desc
+#endif
  !
  implicit none
  !

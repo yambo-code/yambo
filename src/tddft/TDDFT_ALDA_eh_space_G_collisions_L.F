@@ -173,7 +173,8 @@ subroutine perform_fft_3d(qs,rhotw,O_x)
  !
  use BS,             ONLY:BS_n_g_fxc
  use pars,           ONLY:cZERO,cONE,DP,SP,DP
- use FFT_m,          ONLY:cufft_plan,hipfft_plan,fftw_plan
+ use FFT_m,          ONLY:cufft_plan,hipfft_plan,fftw_plan,fft_dim,fft_size,&
+&                         DEV_VAR(fft_g_table)
 #if defined _MKLGPU
  use FFT_m,          ONLY:mklgpu_desc
 #endif

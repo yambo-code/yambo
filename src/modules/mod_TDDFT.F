@@ -5,6 +5,8 @@
 !
 ! Authors (see AUTHORS file for details): AM DS
 !
+#include<dev_defs.h>
+!
 module TDDFT
  !
  use descriptors,ONLY:IO_desc
@@ -36,6 +38,9 @@ module TDDFT
    complex(SP), allocatable :: rhotwr2(:)
    complex(SP), allocatable :: WF_symm1(:,:)
    complex(SP), allocatable :: WF_symm2(:,:)
+   complex(DP), allocatable DEV_ATTR :: rhotwr_DP_d(:)
+   complex(SP), allocatable DEV_ATTR :: WF_symm1_d(:,:)
+   complex(SP), allocatable DEV_ATTR :: WF_symm2_d(:,:)
  end type tddft_wf_t
  !
  character(12)     :: FXC_mode

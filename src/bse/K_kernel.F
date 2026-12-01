@@ -587,6 +587,12 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
      YAMBO_ALLOC(tddft_wf%WF_symm2,(fft_size,n_spinor))
      YAMBO_ALLOC(tddft_wf%rhotwr1,(fft_size*n_spinor*n_spinor))
      YAMBO_ALLOC(tddft_wf%rhotwr2,(fft_size*n_spinor*n_spinor))
+     if (have_gpu) then
+       YAMBO_ALLOC_GPU(DEV_VAR(tddft_wf%WF_symm1),(fft_size,n_spinor))
+       YAMBO_ALLOC_GPU(DEV_VAR(tddft_wf%WF_symm2),(fft_size,n_spinor))
+       YAMBO_ALLOC_GPU(DEV_VAR(tddft_wf%rhotwr1),(fft_size*n_spinor*n_spinor))
+       YAMBO_ALLOC_GPU(DEV_VAR(tddft_wf%rhotwr2),(fft_size*n_spinor*n_spinor))
+     endif
    endif
    !
    i_p_bz_last=0   ; i_k_bz_last=0
@@ -842,6 +848,10 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
    if(iHxc==2) then
      !
      if (l_tddft_rsum) then
+       YAMBO_FREE_GPU(DEV_VAR(tddft_wf%rhotwr1))
+       YAMBO_FREE_GPU(DEV_VAR(tddft_wf%rhotwr2))
+       YAMBO_FREE_GPU(DEV_VAR(tddft_wf%WF_symm1))
+       YAMBO_FREE_GPU(DEV_VAR(tddft_wf%WF_symm2))
        YAMBO_FREE(tddft_wf%rhotwr1)
        YAMBO_FREE(tddft_wf%rhotwr2)
        YAMBO_FREE(tddft_wf%WF_symm1)

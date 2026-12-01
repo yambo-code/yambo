@@ -39,6 +39,8 @@ module TDDFT
    complex(SP), allocatable :: WF_symm1(:,:)
    complex(SP), allocatable :: WF_symm2(:,:)
    complex(DP), allocatable DEV_ATTR :: rhotwr_DP_d(:)
+   complex(SP), allocatable DEV_ATTR :: rhotwr1_d(:)
+   complex(SP), allocatable DEV_ATTR :: rhotwr2_d(:)
    complex(SP), allocatable DEV_ATTR :: WF_symm1_d(:,:)
    complex(SP), allocatable DEV_ATTR :: WF_symm2_d(:,:)
  end type tddft_wf_t

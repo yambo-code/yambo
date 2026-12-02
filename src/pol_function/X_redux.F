@@ -88,6 +88,9 @@ subroutine X_redux(iq,what,X_par,Xw,X)
  ! Intel-GPUs + GPU linalg not yet implemented
  if (have_mklgpu) compute_on_gpu=.false.
  !
+ ! Switch off GPU support for (deprecated) INV+MatMul solution
+ if (.not.X_use_lin_sys) compute_on_gpu=.false.
+ !
  if (have_gpu) call msg('s','[LA] '//what//' compute_on_gpu ',compute_on_gpu )
  !
  ! ... and frequencies distribution

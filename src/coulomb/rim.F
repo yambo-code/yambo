@@ -248,14 +248,13 @@ subroutine rim(mode,Xw)
  call PP_indexes_reset(px)
  !
  YAMBO_FREE(aux_RIM_W)
- YAMBO_FREE_GPU(DEV_VAR(f_coeff))
+ !
+ if (have_gpu) then
+   YAMBO_FREE_GPU(DEV_VAR(f_coeff))
+ endif
  !
  YAMBO_FREE_GPU(DEV_VAR(qr))
  YAMBO_FREE(qr)
- !
- if (.not. have_cuf) then
-   YAMBO_FREE(qr_d)
- endif
  !
  if (mode == "x") call timing('RIM',OPR='stop')
  if (mode == "c") call timing('RIM-W',OPR='stop')

@@ -14,6 +14,19 @@
 #include <slepc/finclude/slepcsys.h>
 #include <slepc/finclude/slepceps.h>
 !
+! Fortran pointer access to Vec arrays: PETSc < 3.23 provides it through the
+! *F90 routines (the plain names are the F77 array+offset interface and lead to
+! memory corruption when called with a pointer). From PETSc 3.23 the F90 suffix
+! has been dropped.
+!
+#if PETSC_VERSION_MAJOR < 3 || (PETSC_VERSION_MAJOR == 3 && PETSC_VERSION_MINOR < 23)
+#  define YAMBO_VecGetArrayRead     VecGetArrayReadF90
+#  define YAMBO_VecRestoreArrayRead VecRestoreArrayReadF90
+#else
+#  define YAMBO_VecGetArrayRead     VecGetArrayRead
+#  define YAMBO_VecRestoreArrayRead VecRestoreArrayRead
+#endif
+!
 subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
  !
  ! 10/06/2016 HM
@@ -376,12 +389,12 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
      call VecScatterEnd(vs,xup,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
      call VecScatterEnd(vs2,xdown,vout2,INSERT_VALUES,SCATTER_FORWARD,ierr)
      !
-     call VecGetArrayRead(vout,xsr,ierr)
+     call YAMBO_VecGetArrayRead(vout,xsr,ierr)
      V_right(1:Nsize/2, i_eig+1) = cmplx(xsr,kind=SP)
-     call VecRestoreArrayRead(vout,xsr,ierr)
-     call VecGetArrayRead(vout2,xsr,ierr)
+     call YAMBO_VecRestoreArrayRead(vout,xsr,ierr)
+     call YAMBO_VecGetArrayRead(vout2,xsr,ierr)
      V_right(Nsize/2+1:Nsize, i_eig+1) = cmplx(xsr,kind=SP)
-     call VecRestoreArrayRead(vout2,xsr,ierr)
+     call YAMBO_VecRestoreArrayRead(vout2,xsr,ierr)
      !
      call VecRestoreSubVector(xr,is(1),xup,ierr)
      call VecRestoreSubVector(xr,is(2),xdown,ierr)
@@ -396,12 +409,12 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
        call VecScatterEnd(vs,xup,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
        call VecScatterEnd(vs2,xdown,vout2,INSERT_VALUES,SCATTER_FORWARD,ierr)
        !
-       call VecGetArrayRead(vout,xsr_left,ierr)
+       call YAMBO_VecGetArrayRead(vout,xsr_left,ierr)
        V_left(1:Nsize/2, i_eig+1) = cmplx(xsr_left,kind=SP)
-       call VecRestoreArrayRead(vout,xsr_left,ierr)
-       call VecGetArrayRead(vout2,xsr_left,ierr)
+       call YAMBO_VecRestoreArrayRead(vout,xsr_left,ierr)
+       call YAMBO_VecGetArrayRead(vout2,xsr_left,ierr)
        V_left(Nsize/2+1:Nsize, i_eig+1) = cmplx(xsr_left,kind=SP)
-       call VecRestoreArrayRead(vout2,xsr_left,ierr)
+       call YAMBO_VecRestoreArrayRead(vout2,xsr_left,ierr)
        !
        call VecRestoreSubVector(xr_left,is(1),xup,ierr)
        call VecRestoreSubVector(xr_left,is(2),xdown,ierr)
@@ -412,10 +425,10 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
      call VecScatterBegin(vs,xr,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
      call VecScatterEnd(vs,xr,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
      !
-     call VecGetArrayRead(vout,xsr,ierr)
+     call YAMBO_VecGetArrayRead(vout,xsr,ierr)
      V_right(:, i_eig+1) = cmplx(xsr,kind=SP)
      !if (BSS_slepc_double_grp) V_right(BS_K_dim(1)+1:,i_eig+1)=cI*V_right(BS_K_dim(1)+1:,i_eig+1)
-     call VecRestoreArrayRead(vout,xsr,ierr)
+     call YAMBO_VecRestoreArrayRead(vout,xsr,ierr)
      !
      if (present(V_left)) then
        !save the left eigenvectors
@@ -423,10 +436,10 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
        call VecScatterBegin(vs,xr_left,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
        call VecScatterEnd(vs,xr_left,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
        !
-       call VecGetArrayRead(vout,xsr_left,ierr)
+       call YAMBO_VecGetArrayRead(vout,xsr_left,ierr)
        V_left(:, i_eig+1) = cmplx(xsr_left,kind=SP)
        !if (BSS_slepc_double_grp) V_left(BS_K_dim(1)+1:,i_eig+1) =cI*V_left(BS_K_dim(1)+1:,i_eig+1)
-       call VecRestoreArrayRead(vout,xsr_left,ierr)
+       call YAMBO_VecRestoreArrayRead(vout,xsr_left,ierr)
      endif
    endif
    !

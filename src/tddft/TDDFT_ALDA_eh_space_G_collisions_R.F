@@ -14,18 +14,19 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_R(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
  !  (ic(1),ik(1),is(1)) --<--:...:--<-- (ic(2),ik(2),is(2))
  !                       :sqrt(Fxc):
  !
- use pars,           ONLY:SP,DP,pi,cZERO
+ use pars,           ONLY:SP,DP,pi,cZERO,cZERO_DP
  use FFT_m,          ONLY:fft_size
  use wave_func,      ONLY:WF
- use xc_functionals, ONLY:F_xc_mat
+ use xc_functionals, ONLY:DEV_VAR(F_xc_mat)
  use interfaces,     ONLY:WF_load,WF_free
  use R_lattice,      ONLY:qindx_X,bz_samp,minus_G
  use BS,             ONLY:l_BS_magnons,BS_T_grp,BS_bands
  use electrons,      ONLY:n_spinor,n_sp_pol,n_spin
  use timing_m,       ONLY:timing
  use openmp,         ONLY:OPENMP_update,master_thread
- use interfaces,     ONLY:WF_apply_symm
+ use interfaces,     ONLY:WF_apply_symm_gpu
  use TDDFT,          ONLY:tddft_wf_t
+ use devxlib,        ONLY:devxlib_memset_d
  !
  implicit none
  !
@@ -39,29 +40,26 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_R(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
  !
  logical     :: l_load_WFs
  integer     :: i_spinor,j_spinor,ip_spinor,jp_spinor,ifft,irhotw,is_yambo,os_yambo,i_spinor_y,j_spinor_y,&
-&               i_sp_loop,o_sp_loop
+&               i_sp_loop,o_sp_loop,isp_yambo,osp_yambo,n_spinor_loc
  integer     :: i_T_el,i_T_el_p,N_T_el_p,i_c,i_v,i_sp_c,i_sp_v,i_k_bz,i_k,i_s,i_g0,i_g1,i_g2,i_p_bz,i_g_p,i_p,&
 &               i_sp,i_T_grp_p,is(4),os(4),qs(3),NK(2)
  !
- complex(DP), pointer :: rhotwr_p(:)
- complex(SP), pointer :: WF_symm1_p(:,:)
- complex(SP), pointer :: WF_symm2_p(:,:)
- !
-#if defined _CUDA
- call error("TDDFT ALDA Osc. not GPU ported")
-#endif
+ complex(DP) :: rhotwr_tmp
+ complex(DP), pointer DEV_ATTR :: rhotwr_p(:)
+ complex(SP), pointer DEV_ATTR :: WF_symm1_p(:,:)
+ complex(SP), pointer DEV_ATTR :: WF_symm2_p(:,:)
  !
  call timing('T_space ALDA Osc.',OPR='start')
  !
  ! Allocate
  !
- WF_symm1_p => tddft_wf%WF_symm1
- WF_symm2_p => tddft_wf%WF_symm2
- rhotwr_p   => tddft_wf%rhotwr_DP
+ WF_symm1_p => DEV_VAR(tddft_wf%WF_symm1)
+ WF_symm2_p => DEV_VAR(tddft_wf%WF_symm2)
+ rhotwr_p   => DEV_VAR(tddft_wf%rhotwr_DP)
  !
- WF_symm1_p=cZERO
- WF_symm2_p=cZERO
- rhotwr_p=  cZERO
+ call devxlib_memset_d(WF_symm1_p,cZERO)
+ call devxlib_memset_d(WF_symm2_p,cZERO)
+ call devxlib_memset_d(rhotwr_p,cZERO_DP)
  !
  ! Use pointers both for CUDA and to avoid continuous allocation and de-allocation
  !
@@ -125,13 +123,22 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_R(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
    if ( (is(4)/=os(4)) .and. ((.not.l_BS_magnons).or. n_sp_pol==1) ) call error(" TDDFT_ALDA_R_space: wrong spin index")
    if ( (is(4)==os(4)) .and. ((     l_BS_magnons).and.n_sp_pol==2) ) call error(" TDDFT_ALDA_R_space: wrong spin index")
    !
-   call WF_apply_symm(is,WF_symm1_p)
-   call WF_apply_symm(os,WF_symm2_p)
+   call WF_apply_symm_gpu(is,WF_symm1_p)
+   call WF_apply_symm_gpu(os,WF_symm2_p)
    !
    if( n_spin==1 ) then
      !
-     rhotwr_p(:)=cmplx(F_xc_mat(:,1,1,1,1)*WF_symm1_p(:,1)*conjg(WF_symm2_p(:,1)),kind=DP)
-     call perform_fft_3d(qs,rhotwr_p,BS_T_grp(i_T_grp)%O_tddft_R(:,i_T_el,1,1))
+     !DEV_ACC parallel loop async
+     !DEV_CUF kernel do(1) <<<*,*>>>
+     !DEV_OMPGPU target map(present,alloc:rhotwr_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
+     !DEV_OMPGPU teams loop
+     !DEV_OMP parallel do default(shared), private(ifft)
+     do ifft=1,fft_size
+       rhotwr_p(ifft)=cmplx(DEV_VAR(F_xc_mat)(ifft,1,1,1,1)*WF_symm1_p(ifft,1)*conjg(WF_symm2_p(ifft,1)),kind=DP)
+     enddo
+     !DEV_OMPGPU end target
+     !
+     call perform_fft_3d(qs,rhotwr_p,DEV_VAR(BS_T_grp(i_T_grp)%O_tddft_R)(:,i_T_el,1,1))
      !
    endif
    !
@@ -139,17 +146,30 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_R(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
      !
      do i_sp_loop=1,n_sp_pol
        do o_sp_loop=1,n_sp_pol
+         !
          ! This takes into account the different conventions between the definition of the spin indexes
          ! between yambo and the derivation of fxc in spin space for magnons
          ! This happens because in the yambo convention the left indexes "v sigma_v, c sigma_c, k" are inverted
          ! with respect to the standard convention, i.e. "c sigma_c, v sigma_v, k"
          ! As a result f_\up\dn,\dn\up is in yambo f_\dn\up,\dn\up and so on
+         !
          is_yambo=o_sp_loop
          os_yambo=i_sp_loop
-         ! To check/fix the spinorial version 
-         rhotwr_p(:)=cmplx(F_xc_mat(:,is_yambo,os_yambo,is(4),os(4))* &
-         &                                             WF_symm1_p(:,1)*conjg(WF_symm2_p(:,1)),kind=DP)
-         call perform_fft_3d(qs,rhotwr_p,BS_T_grp(i_T_grp)%O_tddft_R(:,i_T_el,i_sp_loop,o_sp_loop))
+         isp_yambo=is(4)
+         osp_yambo=os(4)
+         !
+         !DEV_ACC parallel loop async
+         !DEV_CUF kernel do(1) <<<*,*>>>
+         !DEV_OMPGPU target map(present,alloc:rhotwr_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
+         !DEV_OMPGPU teams loop
+         !DEV_OMP parallel do default(shared), private(ifft)
+         do ifft=1,fft_size
+           rhotwr_p(ifft)=cmplx(DEV_VAR(F_xc_mat)(ifft,is_yambo,os_yambo,isp_yambo,osp_yambo)* &
+           &                    WF_symm1_p(ifft,1)*conjg(WF_symm2_p(ifft,1)),kind=DP)
+         enddo
+         !DEV_OMPGPU end target
+         !
+         call perform_fft_3d(qs,rhotwr_p,DEV_VAR(BS_T_grp(i_T_grp)%O_tddft_R)(:,i_T_el,i_sp_loop,o_sp_loop))
          !
        enddo
      enddo
@@ -161,17 +181,27 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_R(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
        do j_spinor=1,n_spinor
          i_spinor_y=j_spinor
          j_spinor_y=i_spinor
-         rhotwr_p=cZERO
-         do ip_spinor=1,n_spinor
-           do jp_spinor=1,n_spinor
-             do ifft=1,fft_size
-               rhotwr_p(ifft)=rhotwr_p(ifft)+                        &
-               & cmplx(F_xc_mat(ifft,i_spinor_y,j_spinor_y,ip_spinor,jp_spinor)* &
-	       & WF_symm1_p(ifft,ip_spinor)*conjg(WF_symm2_p(ifft,jp_spinor)),kind=DP)
+         n_spinor_loc=n_spinor
+         !
+         !DEV_ACC parallel loop async private(rhotwr_tmp)
+         !DEV_CUF kernel do(1) <<<*,*>>>
+         !DEV_OMPGPU target map(present,alloc:rhotwr_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
+         !DEV_OMPGPU teams loop private(rhotwr_tmp,ip_spinor,jp_spinor)
+         !DEV_OMP parallel do default(shared), private(ifft,ip_spinor,jp_spinor,rhotwr_tmp)
+         do ifft=1,fft_size
+           rhotwr_tmp=cZERO_DP
+           do ip_spinor=1,n_spinor_loc
+             do jp_spinor=1,n_spinor_loc
+               rhotwr_tmp=rhotwr_tmp+ &
+&                 cmplx(DEV_VAR(F_xc_mat)(ifft,i_spinor_y,j_spinor_y,ip_spinor,jp_spinor)* &
+&                 WF_symm1_p(ifft,ip_spinor)*conjg(WF_symm2_p(ifft,jp_spinor)),kind=DP)
              enddo
            enddo
+           rhotwr_p(ifft)=rhotwr_tmp
          enddo
-         call perform_fft_3d(qs,rhotwr_p,BS_T_grp(i_T_grp)%O_tddft_R(:,i_T_el,i_spinor,j_spinor))
+         !DEV_OMPGPU end target
+         !
+         call perform_fft_3d(qs,rhotwr_p,DEV_VAR(BS_T_grp(i_T_grp)%O_tddft_R)(:,i_T_el,i_spinor,j_spinor))
          !
        enddo
      enddo

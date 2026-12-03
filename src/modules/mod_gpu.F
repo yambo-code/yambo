@@ -79,6 +79,8 @@ module gpu_m
   logical:: have_gpu_devices=.false.
   character(256) :: gpu_visible_devices=" "
   integer:: gpu_subscription
+  integer:: gpu_n_devices=0   ! GPUs seen by the runtime on the node (0 = not known)
+  integer:: gpu_n_used=0      ! GPUs used on the node = min(MPI tasks on the node, gpu_n_devices)
 
   logical:: gpu_linalg_init=.false.
 #if defined _GPU && defined _CUDA
@@ -132,6 +134,8 @@ module gpu_m
   public :: gpu_GetDevice
   !
   public :: gpu_subscription
+  public :: gpu_n_devices
+  public :: gpu_n_used
   !
   public :: stream_kind
   public :: stream_default
@@ -200,7 +204,10 @@ contains
     call omp_set_default_device(mod(myid_host_loc, ndev))
 #endif
     !
-    gpu_subscription=PAR_COM_HOST%n_CPU / ndev
+    ! PAR_COM_HOST is not created (n_CPU=0) when running with a single MPI task
+    gpu_n_devices=ndev
+    gpu_n_used=min(max(PAR_COM_HOST%n_CPU,1), ndev)
+    gpu_subscription=(max(PAR_COM_HOST%n_CPU,1)+ndev-1) / ndev
     !
     !<debug>
     !write(*,*) "MPI ", myid, " on node ", trim(host_name), " is using GPU: ", mod(myid_host_loc, ndev)

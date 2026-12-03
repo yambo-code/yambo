@@ -66,6 +66,7 @@ subroutine QP_ppa_cohsex(X,Xk,E,k,q,qp,Xw,GW_iter)
  use drivers,       ONLY:Finite_Tel
  use D_lattice,     ONLY:Bose_Temp
  use functions,     ONLY:bose_E_cut
+ use, intrinsic :: ieee_arithmetic, ONLY:ieee_is_finite
  !
 #include<y_memory.h>
  !
@@ -90,7 +91,7 @@ subroutine QP_ppa_cohsex(X,Xk,E,k,q,qp,Xw,GW_iter)
  real(SP)         :: eet_cutoff0_sp(n_sp_pol),eet_cutoff0,eet_cutoff1_sp(n_sp_pol),eet_cutoff1
  real(SP)         :: X_ppaE,bose_PPA_E,eet_energy
  real(SP)         :: E_kmq,f_kmq,PPA_E
- complex(SP)      :: PPA_R,pre_factor
+ complex(SP)      :: PPA_R,pre_factor,X_ratio
  complex(SP)      :: W_i,lW,QP_ppa_EET
  real(DP)         :: dp_dummy_r,dp_dummy_i
  complex(DP)      :: dp_dummy,ctmp
@@ -339,7 +340,7 @@ subroutine QP_ppa_cohsex(X,Xk,E,k,q,qp,Xw,GW_iter)
        !
        if (l_ppa) then
          !
-         !$omp     parallel do default(shared), private(ig1,ig2,l_rim_w_g), &
+         !$omp     parallel do default(shared), private(ig1,ig2,l_rim_w_g,X_ratio), &
          !$omp &   reduction(+:PPcond_rate,TO_rate,PP_err), collapse(2)
          do ig2=X_par(iq_mem)%cols(1),X_par(iq_mem)%cols(2)
          do ig1=X_par(iq_mem)%rows(1),X_par(iq_mem)%rows(2)
@@ -353,14 +354,23 @@ subroutine QP_ppa_cohsex(X,Xk,E,k,q,qp,Xw,GW_iter)
              X_par(iq_mem)%blc(ig1,ig2,X_range2)=RIM_W_E(ig1,ig2)
              !
            else
-             if (real(X_par(iq_mem)%blc(ig1,ig2,X_range1)/X_par(iq_mem)%blc(ig1,ig2,X_range2))<=1._SP) then
+             !
+             ! X(i*wp)=0 (e.g. symmetry-null wings at q->0 carrying only numerical noise)
+             ! gives a NaN/Inf ratio that would pass the PP condition: use the default pole
+             !
+             X_ratio=cZERO
+             if (X_par(iq_mem)%blc(ig1,ig2,X_range2)/=cZERO) &
+&              X_ratio=X_par(iq_mem)%blc(ig1,ig2,X_range1)/X_par(iq_mem)%blc(ig1,ig2,X_range2)
+             if (.not.(ieee_is_finite(real(X_ratio)).and.ieee_is_finite(aimag(X_ratio)))) X_ratio=cZERO
+             !
+             if (real(X_ratio)<=1._SP) then
                X_par(iq_mem)%blc(ig1,ig2,X_range2)=X_ppaE
                !
                PP_err=PP_err+abs( X_par(iq_mem)%blc(ig1,ig2,X_range1)/(X_ppaE**2+1._SP)-X_par(iq_mem)%blc(ig1,ig2,X_range2) )/&
 &                              maxval( abs( X_par(iq_mem)%blc(ig1,ig2,X_range1:X_range2) ) )
                PPcond_rate=PPcond_rate+1
              else
-               X_par(iq_mem)%blc(ig1,ig2,X_range2)=sqrt(X_par(iq_mem)%blc(ig1,ig2,X_range1)/X_par(iq_mem)%blc(ig1,ig2,X_range2)-1)
+               X_par(iq_mem)%blc(ig1,ig2,X_range2)=sqrt(X_ratio-1)
                !
                if(real(1._SP/X_par(iq_mem)%blc(ig1,ig2,X_range2),SP)*aimag( 1._SP/X_par(iq_mem)%blc(ig1,ig2,X_range1) )>0._SP) then
                    TO_rate=TO_rate+1

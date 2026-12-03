@@ -17,7 +17,7 @@
 !
 subroutine QP_interpolate_W(X,Xw,q,mode)
  !
- use pars,          ONLY:SP,pi,zero_dfl,schlen,DP,rZERO
+ use pars,          ONLY:SP,pi,zero_dfl,schlen,DP,rZERO,cZERO
  use com,           ONLY:msg
  use R_lattice,     ONLY:bz_samp,RIM_W_ng,g_vec,k_grid_b,bare_qpg,&
 &                        RIM_W_is_diagonal,RIM_W,DEV_VAR(RIM_W),f_coeff,idir,RIM_W_E,cut_is_slab,&
@@ -34,6 +34,7 @@ subroutine QP_interpolate_W(X,Xw,q,mode)
  use timing_m,      ONLY:timing
  use parallel_m,    ONLY:master_cpu
  use parser_m,      ONLY:parser
+ use, intrinsic :: ieee_arithmetic, ONLY:ieee_is_finite
  !
 #include<y_memory.h>
  !
@@ -49,7 +50,7 @@ subroutine QP_interpolate_W(X,Xw,q,mode)
  integer           :: idx_q(RIM_W_ng,q%nibz,7),idx_G(RIM_W_ng,q%nibz,7),idx_is(RIM_W_ng,q%nibz,7)
  integer           :: idx_q_2(RIM_W_ng,q%nibz,13),idx_G_2(RIM_W_ng,q%nibz,13),idx_is_2(RIM_W_ng,q%nibz,13)
  real(SP)          :: anis_factor,em1_anis(3)
- complex(SP)       :: dummy(2),f_func(13),dp_dummy(13),dp_temp(3)
+ complex(SP)       :: dummy(2),f_func(13),dp_dummy(13),dp_temp(3),X_ratio
  complex(DP)       :: vX_nn(7,q%nibz,RIM_W_ng,RIM_W_ng,Xw%n_freqs),vX_nnn(13,q%nibz,RIM_W_ng,RIM_W_ng,Xw%n_freqs)
  real(SP)          :: v1(3),r_dum(2)
  real(SP)          :: Dirac_v_f_au,X0_Dirac
@@ -1094,10 +1095,15 @@ subroutine QP_interpolate_W(X,Xw,q,mode)
          !
        endif
        !
-       if (real(dummy(1)/dummy(2))<=1._SP) then
+       ! dummy(2)=0 gives a NaN/Inf ratio that would pass the PP condition: use the default pole
+       X_ratio=cZERO
+       if (dummy(2)/=cZERO) X_ratio=dummy(1)/dummy(2)
+       if (.not.(ieee_is_finite(real(X_ratio)).and.ieee_is_finite(aimag(X_ratio)))) X_ratio=cZERO
+       !
+       if (real(X_ratio)<=1._SP) then
          RIM_W_E(ig1,ig2)=X%ppaE
        else
-         RIM_W_E(ig1,ig2)=sqrt(dummy(1)/dummy(2)-1._SP)  
+         RIM_W_E(ig1,ig2)=sqrt(X_ratio-1._SP)  
        endif
        !
      enddo

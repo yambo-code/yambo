@@ -20,7 +20,7 @@ subroutine DIPOLE_g_space(Xen,Xk,Dip)
 &                              PAR_IND_VAL_BANDS_DIP,PAR_IND_CON_BANDS_DIP
  use pseudo,              ONLY:PP_free,pp_table,pp_n_l_comp,pp_kbv_dim_yambo,pp_kbv_table,pp_factor,pp_kbv_dim_atom,pp_kbv_dim
  use D_lattice,           ONLY:n_atomic_species,n_atoms_species
- use R_lattice,           ONLY:bz_samp,g_vec_d,g_vec
+ use R_lattice,           ONLY:bz_samp
  use DIPOLES,             ONLY:DIPOLE_t,DIP_iR,P_square,DIP_P,DIP_v,DIP_P_spinor,g_space_obs
  use ALLOC,               ONLY:DIPOLE_alloc_elemental 
  use X_m,                 ONLY:l_X_terminator
@@ -75,8 +75,9 @@ subroutine DIPOLE_g_space(Xen,Xk,Dip)
  !
  ! Synchronize some memory
 #ifdef _GPU
- YAMBO_FREE_GPU(DEV_VAR(g_vec))
- YAMBO_ALLOC_GPU_SOURCE(DEV_VAR(g_vec),g_vec)
+ !AMBO_FREE_GPU(DEV_VAR(g_vec))
+ !AMBO_ALLOC_GPU_SOURCE(DEV_VAR(g_vec),g_vec)
+ !
  if(STRING_match(g_space_obs,"P2")) call warning("P2 not coded with GPUs, CPU only algorithm for it")
 #endif
  !
@@ -118,6 +119,9 @@ subroutine DIPOLE_g_space(Xen,Xk,Dip)
    YAMBO_ALLOC(kbv,(wf_ncx,n_spinor,4,pp_dim_atom))
    !
    if (have_gpu) then
+#if defined _OPENACC || defined _OPENMP_GPU
+     YAMBO_ALLOC(XX,(n_spinor,n_spinor,4,pp_dim_yambo,Dip%ib(1):Dip%ib(2)))
+#endif
      YAMBO_ALLOC_GPU(XX,(n_spinor,n_spinor,4,pp_dim_yambo,Dip%ib(1):Dip%ib(2)))
      YAMBO_ALLOC_GPU(DEV_VAR(kbv),(wf_ncx,n_spinor,4,pp_dim_atom))
      call devxlib_memset_d(DEV_VAR(kbv),cZERO)
@@ -336,18 +340,14 @@ subroutine DIPOLE_g_space(Xen,Xk,Dip)
    if (have_gpu) then
      YAMBO_FREE_GPU(DEV_VAR(kbv))
      YAMBO_FREE_GPU(XX)
-   else
-     YAMBO_FREE(XX)
    endif
+   YAMBO_FREE(XX)
    YAMBO_FREE(DEV_VAR(kbv))
    YAMBO_FREE(pp_n_l_comp)
    YAMBO_FREE(pp_table)
    YAMBO_FREE(pp_kbv_table)
    YAMBO_FREE(pp_factor)
    call PP_free()
- endif
- if (have_gpu) then
-   YAMBO_FREE_GPU(DEV_VAR(g_vec))
  endif
  !
  call timing('DIPOLE_g_space',OPR='stop')

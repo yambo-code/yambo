@@ -58,8 +58,9 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
  real(SP)     :: Z_eh_occ
  logical      :: l_X_term_vv
  integer      :: ngrho
+ integer      :: X_rows1,X_rows2,X_cols1,X_cols2
  integer      :: ig1,ig2,ik,is,ikp,ikbz,ikpbz,i_spin,&
-&                isp,iv,ic,isave(4),n_poles,i_bg,ig_start,ROWS(2)
+&                isp,iv,ic,isave(4),n_poles,i_bg,ig_start
  !
  ! DIPOLES
  !
@@ -76,6 +77,15 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
  !
  rhotw_save => work(1:ngrho)
  if (l_X_terminator) rhotw_save2 => work(ngrho+1:2*ngrho)
+ !
+ ! AF: These scalar definitions are needed in the GPU kernels
+ !     (at least when using OpenACC)
+ X_rows1=X_rows(1)
+ X_rows2=X_rows(2)
+ X_cols1=X_cols(1)
+ X_cols2=X_cols(2)
+ !
+ ! Main loop
  !
  loop_bare_grid: do i_bg = 1,bare_grid_N(i_cg)
    !
@@ -145,7 +155,7 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
        sop_inv_l=sop_inv(is)
        !
        !DEV_ACC_DEBUG data present(g_rot,rhotw_save,Xo_scatt_rhotw_p)
-       !DEV_ACC parallel loop private(ig2)
+       !DEV_ACC parallel loop private(ig1,ig2) async
        !DEV_CUF kernel do(1) <<<*,*>>>
        !DEV_OMPGPU target map(present,alloc:g_rot,rhotw_save,Xo_scatt_rhotw_p)
        !DEV_OMPGPU teams loop private(ig2)
@@ -180,7 +190,7 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
      !
      !
      !DEV_ACC_DEBUG data present(Xo_scatt_rhotw_p)
-     !DEV_ACC serial
+     !DEV_ACC serial async
      !DEV_OMPGPU target map(present,alloc:Xo_scatt_rhotw_p)
      !
      if(iv/=ic) Xo_scatt_rhotw_p(1)=    -conjg(DIP_projected)
@@ -216,7 +226,7 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
    !DEV_CUF kernel do <<<*,*>>>
    !DEV_OMPGPU target map(present,alloc:rhotw_mp_R,Xo_scatt_rhotw_p)
    !DEV_OMPGPU teams loop
-   do ig1=X_rows(1),X_rows(2)
+   do ig1=X_rows1,X_rows2
      rhotw_mp_R(ig1,i_bg) = sqrt(Z_eh_occ) * conjg(Xo_scatt_rhotw_p(ig1))
    enddo
    !DEV_OMPGPU end target
@@ -229,7 +239,7 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
      !DEV_CUF kernel do <<<*,*>>>
      !DEV_OMPGPU target map(present,alloc:rhotw_mp_C,Xo_scatt_rhotw_p)
      !DEV_OMPGPU teams loop
-     do ig1=X_cols(1),X_cols(2)
+     do ig1=X_cols1,X_cols2
        rhotw_mp_C(ig1,i_bg) = sqrt(Z_eh_occ) * conjg(Xo_scatt_rhotw_p(ig1))
      enddo
      !DEV_OMPGPU end target
@@ -252,7 +262,7 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
      !
      if (X%ng==1) then
        !DEV_ACC_DEBUG data present(Xo_scatt_rhotw_p)
-       !DEV_ACC serial
+       !DEV_ACC serial async
        !DEV_OMPGPU target map(present,alloc:Xo_scatt_rhotw_p)
        Xo_scatt_rhotw_p(1)=cONE 
        !DEV_OMPGPU end target
@@ -269,7 +279,7 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
      sop_inv_l=sop_inv(is)
      !
      !DEV_ACC_DEBUG data present(g_rot,rhotw_save,Xo_scatt_rhotw_p)
-     !DEV_ACC parallel loop private(ig1,ig2)
+     !DEV_ACC parallel loop private(ig1,ig2) async
      !DEV_CUF kernel do(1) <<<*,*>>>
      !DEV_OMPGPU target map(present,alloc:g_rot,rhotw_save,Xo_scatt_rhotw_p)
      !DEV_OMPGPU teams loop private(ig1,ig2)
@@ -286,13 +296,13 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
      endif
      !
      !DEV_ACC_DEBUG data present(Xo_res,Xo_scatt_rhotw_p,G_m_G)
-     !DEV_ACC parallel loop collapse(2)
+     !DEV_ACC parallel loop collapse(2) async
      !DEV_CUF kernel do(2) <<<*,*>>>
      !DEV_OMPGPU target map(present,alloc:Xo_res,Xo_scatt_rhotw_p,G_m_G)
      !DEV_OMPGPU teams loop collapse(2)
      !DEV_OMP parallel do default(shared), private(ig1,ig2)
-     do ig2=X_cols(1),X_cols(2)
-     do ig1=ig_start,X_rows(2)
+     do ig2=X_cols1,X_cols2
+     do ig1=ig_start,X_rows2
         Xo_res(ig1,ig2)=Xo_res(ig1,ig2)-Z_eh_occ*Xo_scatt_rhotw_p(DEV_VAR(G_m_G)(ig2,ig1))
      enddo
      enddo
@@ -332,7 +342,7 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
  !
  if (iq==1.and.abs(coarse_grid_Pt(i_cg))<Dip%Energy_treshold) then
     !DEV_ACC_DEBUG data present(Xo_res)
-    !DEV_ACC serial
+    !DEV_ACC serial async
     !DEV_OMPGPU target map(present,alloc:Xo_res)
     ctmp=Xo_res(1,1)
     Xo_res(1,1)=ctmp/real(drude_n_states,SP)

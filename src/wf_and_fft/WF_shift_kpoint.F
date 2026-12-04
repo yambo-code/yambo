@@ -40,6 +40,9 @@ subroutine WF_shift_kpoint(b_to_shift,nb_to_shift,ikbz,wf_shift,Xk,WF_k_in,WF_k_
  !
  if (i_b2 /= nb_to_shift) call error("[WF_shift_kpoint] Unexpected error")
  !
+#if defined _OPENACC || defined _OPENMP_GPU
+ YAMBO_ALLOC(WF_tmp,(wf_ng_overlaps,n_spinor,nb_to_shift))
+#endif
  YAMBO_ALLOC_GPU(WF_tmp,(wf_ng_overlaps,n_spinor,nb_to_shift))
  !
  ! dev2dev
@@ -51,14 +54,14 @@ subroutine WF_shift_kpoint(b_to_shift,nb_to_shift,ikbz,wf_shift,Xk,WF_k_in,WF_k_
  !
  do id=1,3
    !
-   WF_k_out=cZERO
+   call devxlib_memset_d(WF_k_out,cZERO)
    !
    if(WF_shift(id)/=0) then
      !
      g0_idx_val=k_map%g0_idx(id,WF_shift(id))
      !
      !DEV_ACC_DEBUG data present(WF_tmp,G_m_G,WF_k_out)
-     !DEV_ACC parallel loop collapse(3)
+     !DEV_ACC parallel loop collapse(3) private(i_b,i_spinor,ig,igp) async
      !DEV_CUF kernel do(3) <<<*,*>>>
      !DEV_OMPGPU target map(present,alloc:WF_tmp,G_m_G,WF_k_out)
      !DEV_OMPGPU teams loop collapse(3)

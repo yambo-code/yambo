@@ -8,6 +8,7 @@
  PARALLEL_PSEUDOHERM_chase.o
  PARALLEL_inversion.o
  PARALLEL_lin_system.o
+ PARALLEL_lin_system_gpu.o
  SERIAL_HERMITIAN_chase.o
  SERIAL_HERMITIAN_diago.o
  SERIAL_HERMITIAN_diagx.o

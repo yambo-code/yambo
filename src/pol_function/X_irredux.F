@@ -52,8 +52,8 @@ subroutine X_irredux(iq,what,X_par,Xen,Xk,Xw,X,Dip)
  use drivers,       ONLY:l_sc_run,l_eval_collisions
  use SC,            ONLY:it_now
 #endif
- use gpu_m,         ONLY:have_gpu
- use devxlib,       ONLY:devxlib_memcpy_d2d,devxlib_memcpy_d2h,devxlib_memcpy_h2d
+ use gpu_m,         ONLY:have_gpu,have_openacc,have_ompgpu
+ use devxlib,       ONLY:devxlib_memcpy_d2h,devxlib_memcpy_h2d
  use timing_m,      ONLY:timing
  !
 #include<dev_defs.h>
@@ -414,7 +414,10 @@ subroutine X_irredux(iq,what,X_par,Xen,Xk,Xw,X,Dip)
  !=======
  YAMBO_FREE_GPU(Xo_res)
  YAMBO_FREE(Xo_res)
+ !
+#ifdef _GPU
  YAMBO_FREE_GPU(work)
+#endif
  YAMBO_FREE(work)
  YAMBO_FREE_GPU(rhotw_mp_R)
  YAMBO_FREE(rhotw_mp_R)

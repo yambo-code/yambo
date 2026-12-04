@@ -74,13 +74,11 @@ subroutine X_redux(iq,what,X_par,Xw,X)
  ! compute X on GPU if compiled with GPU support,
  ! unless GPU-usage is switch-off from input
  !
- ! Main logic:
- ! if SLK are present .and. ncpu_SLK >1 .and. CUDA => SLK on CPU
- ! otherwise a problem is obtained since SLK doesn't work on GPU yet
- !
  compute_on_gpu=have_gpu.and.X_use_gpu
  !
- if (PAR_COM_SLK%n_CPU>=4.and.have_gpu) compute_on_gpu=.false.
+#ifndef _CUSOLVERMP
+  if (PAR_COM_SLK%n_CPU>=4.and.have_gpu) compute_on_gpu=.false.
+#endif
  !
  ! AMD-GPUs + GPU linalg not yet implemented
  if (have_hip) compute_on_gpu=.false.
@@ -243,7 +241,6 @@ subroutine X_redux(iq,what,X_par,Xw,X)
      !                  BUFFER%blc(:,:,BUFFER%I) =  Xo%blc(:,:,1)
      !endif
      !
-     !call LINEAR_ALGEBRA_driver(LIN_SYS,M_slk=KERNEL,B_slk=BUFFER)
      call LINEAR_ALGEBRA_driver(LIN_SYS,M_slk=KERNEL,B_slk=Xo)
      !
    else
@@ -265,7 +262,7 @@ subroutine X_redux(iq,what,X_par,Xw,X)
      if (compute_on_gpu) then
         !
         !DEV_ACC_DEBUG data present(Xo_p,bare_qpg)
-        !DEV_ACC parallel loop collapse(2)
+        !DEV_ACC parallel loop collapse(2) async
         !DEV_CUF kernel do(2)
         !DEV_OMPGPU target map(present,alloc:Xo_p,bare_qpg)
         !DEV_OMPGPU teams loop collapse(2)
@@ -387,11 +384,11 @@ end subroutine
      !
      if (compute_on_gpu) then
        !
-       KERNEL_p => DEV_VAR(KERNEL%blc)(:,:,:)
-       Xo_p     => DEV_VAR(Xo%blc)(:,:,:)
+       KERNEL_p => DEV_VAR(KERNEL%blc)
+       Xo_p     => DEV_VAR(Xo%blc)
        !
        !DEV_ACC_DEBUG data present(KERNEL_p,Xo_p,bare_qpg)
-       !DEV_ACC parallel loop collapse(2)
+       !DEV_ACC parallel loop collapse(2) async
        !DEV_CUF kernel do(2) <<<*,*>>>
        !DEV_OMPGPU target map(present,alloc:KERNEL_p,Xo_p,bare_qpg)
        !DEV_OMPGPU teams loop collapse(2)

@@ -48,6 +48,9 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
  use functions,     ONLY:bose_E_cut
  use devxlib,       ONLY:devxlib_memcpy_h2d,devxlib_memcpy_d2h,devxlib_memcpy_d2d
  use gpu_m,         ONLY:have_gpu
+#if defined _OPENACC
+ use openacc
+#endif
  !
 #include<y_memory.h>
  !
@@ -89,7 +92,9 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
  !
  ! MPA variables
  !
- integer           :: i_np,ID2,X_rows(2),X_cols(2),ig_first,ig_last
+ integer           :: i_np,ID2,ig_first,ig_last
+ integer           :: X_rows1, X_rows2, X_cols1, X_cols2
+ integer           :: X_rows1_,X_rows2_,X_cols1_,X_cols2_
  logical           :: MPred,l_CPU_ONLY,condition,reset_permissions
  real(SP)          :: bose_PPA_E,MPred_rate,PPcond_rate,PPcond_Qrate,&
 &                     MP_err,MP_Qerr,cond_num(2),cond_numQ(2)
@@ -234,8 +239,10 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
  endif
  if (io_RESPONSE) call X_ALLOC_parallel(X_par(1),X%ng,2*X%mpa_npoles,"X")
  !
- X_rows(1:2)=X_par(1)%rows(1:2)
- X_cols(1:2)=X_par(1)%cols(1:2)
+ X_rows1=X_par(1)%rows(1)
+ X_rows2=X_par(1)%rows(2)
+ X_cols1=X_par(1)%cols(1)
+ X_cols2=X_par(1)%cols(2)
  !
  YAMBO_ALLOC(W_,(QP_dSc_steps))
  YAMBO_ALLOC(dc,(QP_dSc_steps))
@@ -257,22 +264,21 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
  ! for the fitting of poles and residues, aimed at distributing
  ! G vectors. This parallelism is incompatible at present with the
  ! global G_parallelism of the self-energy and also incompatible
- ! with Q_parallelism of the self-energy
+ ! with the Q_parallelism of the self-energy
  !
  call PP_indexes_reset(px)
  l_para_G_MPA=.not.(PAR_COM_RL_INDEX%n_cpu>1 .or. PAR_COM_Q_INDEX%n_cpu>1)
  !
  if (l_para_G_MPA) then
-    call PARALLEL_index(px,uplim=X_cols(2:2),low_range=X_cols(1:1),&
+    call PARALLEL_index(px,uplim=[X_cols2],low_range=[X_cols1],&
 &                       COMM=PAR_COM_X_WORLD,CONSECUTIVE=.true.)
     ig_first=px%first_of_1D(PAR_COM_X_WORLD%cpu_id+1)
     ig_last=px%last_of_1D(PAR_COM_X_WORLD%cpu_id+1)
     !
-    X_cols(1)=max(X_cols(1),ig_first)
-    X_cols(2)=min(X_cols(2),ig_last)
+    X_cols1=max(X_cols1,ig_first)
+    X_cols2=min(X_cols2,ig_last)
  endif
 
- !
  !
  ! AF: the following line needs to be moved elsewhere
  call parser('mpERdb',io_MULTIPOLE)
@@ -363,12 +369,14 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
      MPA_E_par(1)%blc=0.0_SP
 
      !
-     ! reset dims according to =X_par(iq_mem)%cols/rows if SE_G parallelism is
+     ! reset dims according to X_par(iq_mem)%cols/rows if SE_G parallelism is
      ! active (thereby switching off l_para_G_MPA)
      !
      if (.not.l_para_G_MPA) then
-       X_rows=X_par(iq_mem)%rows
-       X_cols=X_par(iq_mem)%cols
+       X_rows1=X_par(iq_mem)%rows(1)
+       X_rows2=X_par(iq_mem)%rows(2)
+       X_cols1=X_par(iq_mem)%cols(1)
+       X_cols2=X_par(iq_mem)%cols(2)
      endif
      !
      YAMBO_ALLOC(MPA_Xo,(Xw%n_freqs))
@@ -376,10 +384,9 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
      !$omp parallel default(shared),private(ig1,ig2,MPred,PPcond_rate,MP_err,cond_num,i_np,MPA_Xo,l_rim_w_g), &
      !$omp &        reduction(+:MPred_rate,PPcond_Qrate,MP_Qerr,cond_numQ)
      !
-     !
      !$omp do collapse(2)
-     do ig2=X_cols(1),X_cols(2)
-       do ig1=X_rows(1),X_rows(2)
+     do ig2=X_cols1,X_cols2
+       do ig1=X_rows1,X_rows2
          !
          l_rim_w_g=(l_rim_w.and.ig1<=RIM_W_ng.and.ig2<=RIM_W_ng)
          !
@@ -408,10 +415,7 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
          !
        enddo
      enddo
-     !
      !$omp end do
-     !   
-     !
      !$omp end parallel
      !
      YAMBO_FREE(MPA_Xo)
@@ -538,6 +542,11 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
        !
 #if defined _GPU
        !
+       X_rows1_=X_par(iq_mem)%rows(1)
+       X_rows2_=X_par(iq_mem)%rows(2)
+       X_cols1_=X_par(iq_mem)%cols(1)
+       X_cols2_=X_par(iq_mem)%cols(2)
+       !
        do i_w=1,QP_dSc_steps
          !
          dp_dummy_r = 0.0_DP
@@ -547,7 +556,7 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
          !
          !DEV_ACC_DEBUG data present(MPA_E_par_p,MPA_R_par_p,isc_rhotw_p,iscp_rhotw_p)
          !DEV_ACC parallel loop collapse(3) private(i_np,ig1,ig2,bose_PPA_E,ctmp,cmplx_phase,prefac,poles,fract_sum,m_idx) &
-         !DEV_ACC               reduction(+:dp_dummy_r,dp_dummy_i)
+         !DEV_ACC               reduction(+:dp_dummy_r,dp_dummy_i) async
          !DEV_CUF kernel do(3)
          !DEV_OMPGPU target map(present,alloc:MPA_E_par_p,MPA_R_par_p,isc_rhotw_p,iscp_rhotw_p) &
          !DEV_OMPGPU &      map(tofrom:dp_dummy_r,dp_dummy_i)
@@ -555,8 +564,8 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
          !DEV_OMPGPU &        reduction(+:dp_dummy_r,dp_dummy_i)
          !
          do i_np=1,X_mpa_npoles
-           do ig2=X_par(iq_mem)%cols(1),X_par(iq_mem)%cols(2)
-             do ig1=X_par(iq_mem)%rows(1),X_par(iq_mem)%rows(2)
+           do ig2=X_cols1_,X_cols2_
+             do ig1=X_rows1_,X_rows2_
                !
                ! DALV: inline bose_f function
                bose_PPA_E=0._SP
@@ -608,7 +617,7 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
          !
          !DEV_OMPGPU end target
          !DEV_ACC_DEBUG end data
-         !DEV_OMP end parallel do
+         !DEV_ACC wait(acc_async_noval)
          !
          dp_dummy=cmplx(dp_dummy_r,dp_dummy_i,kind=DP)
          !
@@ -630,11 +639,6 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
          !
          !DEV_OMP parallel default(shared), private(i_np,ig1,ig2,bose_PPA_E,ctmp,&
          !DEV_OMP &                                 m_idx,cmplx_phase,prefac,poles,fract_sum)
-         !
-         !allocate(ctmp(QP_dSc_steps))
-         !allocate(poles(QP_dSc_steps))
-         !allocate(fract_sum(QP_dSc_steps))
-         !
          !DEV_OMP do reduction(+:dp_dummy), collapse(2)
          !
          do ig2=X_par(iq_mem)%cols(1),X_par(iq_mem)%cols(2)
@@ -683,8 +687,6 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
          enddo
          !
          !DEV_OMP end do
-         !
-         !
          !DEV_OMP end parallel
          !
          YAMBO_FREE(ctmp)

@@ -904,6 +904,7 @@ GPU_SUPPORT
 enable_openmp5
 enable_openacc
 enable_cuda_fortran
+enable_cusolvermp
 def_compiler
 HDF5_MODE
 DEBUG_FLAGS
@@ -1027,6 +1028,7 @@ enable_openacc
 enable_openmp5
 enable_open_mp
 enable_mpi
+enable_cusolvermp
 with_mpi_libs
 with_mpi_path
 with_mpi_libdir
@@ -1790,6 +1792,7 @@ Optional Features:
   --enable-openmp5        Enable OPENMP5 support [default=no]
   --enable-open-mp        Enable OpenMP support
   --enable-mpi            Enable mpi parallelization . Default is yes.
+  --enable-cusolvermp     Enable cuSOLVERMp support [default=no]
   --enable-ydb            Activate the YDB support
   --enable-int-linalg     Force internal linear algebra. Default is no
   --enable-openmp-int-linalg
@@ -7796,7 +7799,12 @@ if test x"$enable_openacc" != "xno"      ; then GPU_SUPPORT="openacc" ; enable_o
 if test x"$enable_openmp5" != "xno"      ; then GPU_SUPPORT="openmp5" ; fi
 #
 
-
+# Check whether --enable-cusolvermp was given.
+if test "${enable_cusolvermp+set}" = set; then :
+  enableval=$enable_cusolvermp;
+else
+  enable_cusolvermp="no"
+fi
 
 
 #
@@ -16510,6 +16518,11 @@ else $as_nop
   with_cuda_int_libs=cufft,cublas,cusolver
 fi
 
+# Check whether --enable-cusolvermp was given.
+if test x"$enable_cusolvermp" != "xno" ; then
+  with_cuda_int_libs+=",cusolvermp"
+fi
+
 #
 # Check whether --enable-nvtx was given.
 if test ${enable_nvtx+y}
@@ -16581,7 +16594,6 @@ fi
 
 use_int_cuda_libs="no"
 use_gpu_libs="no"
-enable_nvtx=no
 DEVXLIB_CUDALIBS=""
 DEVXLIBLIB_FLAGS=""
 GPU_LIBS=""
@@ -16772,16 +16784,6 @@ ac_compiler_gnu=$ac_cv_fc_compiler_gnu
       as_fn_error $? "You do not have the cudafor module. Are you using a PGI/NVIDIA compiler?" "$LINENO" 5
    fi
    #
-   if ! test x"$enable_nvtx" = "xno" ; then
-     #
-     if test x"$enable_nvtx" = "xyes" ; then
-        def_gpu="$def_gpu -D_NVTX"
-        GPU_FLAGS="$GPU_FLAGS -lnvToolsExt"
-     elif ! test x"$enable_nvtx" = "x" ; then
-        def_gpu="$def_gpu -D_NVTX"
-        GPU_FLAGS="$GPU_FLAGS -L$enable_nvtx/lib64 -lnvToolsExt"
-     fi
-   fi
 fi
 #
 # Openacc
@@ -16840,6 +16842,23 @@ if test x"$enable_openmp5" != "xno" ; then
    #
 fi
 #
+
+# NVTX
+if ! test x"$enable_nvtx" = "xno" ; then
+  #
+  if test x"$enable_nvtx" = "xyes" ; then
+     def_gpu="$def_gpu -D_NVTX"
+     GPU_FLAGS="$GPU_FLAGS -lnvToolsExt"
+  elif ! test x"$enable_nvtx" = "x" ; then
+     def_gpu="$def_gpu -D_NVTX"
+     GPU_FLAGS="$GPU_FLAGS -L$enable_nvtx/lib64 -lnvToolsExt"
+  fi
+fi
+
+# cuSOLVERMp
+if test x"$enable_cusolvermp" != "xno" ; then
+    def_gpu+=" -D_CUSOLVERMP "
+fi
 
 
 

@@ -15,6 +15,9 @@ CHASE_objs += PARALLEL_HERMITIAN_chase.o PARALLEL_PSEUDOHERM_chase.o
 #if defined _GPU && defined _PGI
 GPU_objs = SERIAL_lin_system_gpu.o
 #endif
+#if defined _GPU && defined _PGI && defined _CUSOLVERMP
+GPU_objs += PARALLEL_lin_system_gpu.o
+#endif
 objs = LINEAR_ALGEBRA_driver.o SERIAL_SVD_inversion.o SERIAL_inversion.o SERIAL_diago.o \
        SERIAL_HERMITIAN_diago.o SERIAL_HERMITIAN_diagx.o SERIAL_lin_system.o \
        $(SLK_objs) $(CHASE_objs) $(SLEPC_objs) $(GPU_objs)

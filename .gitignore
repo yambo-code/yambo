@@ -70,6 +70,7 @@ lib/install/make_iotk.inc
 lib/iotk/make.sys
 lib/iotk/make_iotk.inc
 lib/ydiago/make_ydiago.inc
+lib/magma/make_magma.inc
 lib/yambo
 lib/*/*stamp
 lib/*/package-installed

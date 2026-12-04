@@ -164,9 +164,12 @@ if test x"$enable_cuda_fortran" != "xno" ; then GPU_SUPPORT="cudaf"   ; fi
 if test x"$enable_openacc" != "xno"      ; then GPU_SUPPORT="openacc" ; enable_open_mp="no";  fi
 if test x"$enable_openmp5" != "xno"      ; then GPU_SUPPORT="openmp5" ; fi
 #
+AC_ARG_ENABLE(cusolvermp,[AS_HELP_STRING([--enable-cusolvermp],[Enable cuSOLVERMp support @<:@default=no@:>@])],[],[enable_cusolvermp="no"])
+#
 AC_SUBST(enable_cuda_fortran)
 AC_SUBST(enable_openacc)
 AC_SUBST(enable_openmp5)
+AC_SUBST(enable_cusolvermp)
 AC_SUBST(GPU_SUPPORT)
 #
 # ============================================================================

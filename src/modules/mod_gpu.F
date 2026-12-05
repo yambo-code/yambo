@@ -14,20 +14,21 @@ module gpu_m
   use devxlib_memcpy
   use devxlib_linalg
   use devxlib_async,     ONLY:devxlib_async2stream
-  !use cusolverdn
-  use cusolverdn_y
-# if defined _CUDAF
+#if defined _GPU && defined _CUDA
+  use cusolverdn
+#endif
+#if defined _CUDAF
   use cufft
-# elif defined _OPENACC
+#elif defined _OPENACC
   use cufft_m
-# elif defined _OPENMP_GPU && defined _HIP
+#elif defined _OPENMP_GPU && defined _HIP
   use hip_m
   use hipfft_m
   use omp_lib
-# elif defined _OPENMP_GPU && defined _MKLGPU
+#elif defined _OPENMP_GPU && defined _MKLGPU
   use omp_lib
   use mkl_dfti_omp_offload
-# endif
+#endif
   use parallel_m,   ONLY:myid,host_name,PAR_COM_HOST
   use iso_c_binding
   !
@@ -35,6 +36,7 @@ module gpu_m
   public
   !
   integer :: GPU_test_dim = 1000000
+  integer :: device_id = 0
   !
 #ifdef _GPU
   logical, parameter:: have_gpu=.true.
@@ -78,6 +80,8 @@ module gpu_m
   logical:: have_gpu_devices=.false.
   character(256) :: gpu_visible_devices=" "
   integer:: gpu_subscription
+  integer:: gpu_n_devices=0   ! GPUs seen by the runtime on the node (0 = not known)
+  integer:: gpu_n_used=0      ! GPUs used on the node = min(MPI tasks on the node, gpu_n_devices)
 
   logical:: gpu_linalg_init=.false.
 #if defined _GPU && defined _CUDA
@@ -131,6 +135,8 @@ module gpu_m
   public :: gpu_GetDevice
   !
   public :: gpu_subscription
+  public :: gpu_n_devices
+  public :: gpu_n_used
   !
   public :: stream_kind
   public :: stream_default
@@ -171,7 +177,8 @@ contains
 #if defined _CUDAF && defined _CUDA
     ierr = cudaGetDeviceCount( ndev )
     if (ierr/=0) call error("[GPU] cannot get DeviceCount")
-    ierr = cudaSetDevice(mod(myid_host_loc, ndev))
+    device_id = mod(myid_host_loc, ndev)
+    ierr = cudaSetDevice(device_id)
     if (ierr/=0) call error("[GPU] cannot set device")
     ierr = cudaDeviceSynchronize()
     if (ierr/=0) call error("[GPU] cannot device-sync")
@@ -179,7 +186,8 @@ contains
 #if defined _OPENACC
     devtype = acc_get_device_type()
     ndev = acc_get_num_devices(devtype)
-    call acc_set_device_num(mod(myid_host_loc, ndev),devtype)
+    device_id = mod(myid_host_loc, ndev)
+    call acc_set_device_num(device_id,devtype)
 # if defined _CUDA
     ierr = cudaDeviceSynchronize()
     if (ierr/=0) call error("[GPU] cannot device-sync")
@@ -188,7 +196,8 @@ contains
 #if defined _HIP
     ierr = hipGetDeviceCount( ndev )
     if (ierr/=0) call error("[GPU] cannot get DeviceCount")
-    ierr = hipSetDevice(mod(myid_host_loc, ndev))
+    device_id = mod(myid_host_loc, ndev)
+    ierr = hipSetDevice(device_id)
     if (ierr/=0) call error("[GPU] cannot set device")
     ierr = hipDeviceSynchronize()
     if (ierr/=0) call error("[GPU] cannot device-sync")
@@ -196,10 +205,14 @@ contains
 #if defined _MKLGPU && defined _OPENMP_GPU
     ndev = omp_get_num_devices()
     if (ndev==0) call error("[GPU] cannot get DeviceCount")
-    call omp_set_default_device(mod(myid_host_loc, ndev))
+    device_id = mod(myid_host_loc, ndev)
+    call omp_set_default_device(device_id)
 #endif
     !
-    gpu_subscription=PAR_COM_HOST%n_CPU / ndev
+    ! PAR_COM_HOST is not created (n_CPU=0) when running with a single MPI task
+    gpu_n_devices=ndev
+    gpu_n_used=min(max(PAR_COM_HOST%n_CPU,1), ndev)
+    gpu_subscription=(max(PAR_COM_HOST%n_CPU,1)+ndev-1) / ndev
     !
     !<debug>
     !write(*,*) "MPI ", myid, " on node ", trim(host_name), " is using GPU: ", mod(myid_host_loc, ndev)
@@ -231,11 +244,12 @@ contains
     endif
     !
 #if defined _CUDA
+    !
 #  if defined _CUDAF
     stream_default=cudaforGetDefaultStream()
     ierr = CudaStreamCreateWithFlags(stream_h2d,cudaStreamNonBlocking)
     ierr = CudaStreamCreateWithFlags(stream_d2h,cudaStreamNonBlocking)
-    ierr = CudaStreamCreateWithFlags(stream_d,  cudaStreamNonBlocking)
+    ierr = CudaStreamCreate(stream_d)
     async_default =stream_default
     async_h2d     =stream_h2d
     async_d2h     =stream_d2h
@@ -243,17 +257,18 @@ contains
     !
 #  elif defined _OPENACC
     !
-    ! 2022-02-02 DS and AF TO BE FIXED
-    !stream_default=acc_async_noval
 #   if defined _PGI || defined _NV
+    ! AF: In principle, this val should be acc_async_noval
+    !     For some reasons (uninit vars ?) it doesn't work otherwise
     stream_default=acc_get_cuda_stream(acc_async_sync)
     async_default=acc_get_cuda_stream(acc_async_sync)
 #   else
     ! The following 2 lines, in place of the 2 above,
     ! are needed to compile with gfortran
     ! However they give an error with nvfortran
-    stream_default=devxlib_async2stream(acc_async_sync)
-    async_default=devxlib_async2stream(acc_async_sync)
+    !
+    !stream_default=devxlib_async2stream(acc_async_sync)
+    !async_default=devxlib_async2stream(acc_async_sync)
 #endif
     !call dev_stream_create(stream_default,default_stream=.true.)
     !
@@ -289,10 +304,14 @@ contains
   !
   subroutine gpu_linalg_setup()
     implicit none
-#if defined _CUDAF || defined  _OPNEACC
+#if defined _CUDAF || defined  _OPENACC
     integer :: istat
-    istat = cublasInit()
-    if(istat/=0) call error('cublasInit failed')
+    !
+    ! This has already been initialized by gpu_setup
+    !
+    !istat = cublasInit()
+    !if(istat/=0) call error('cublasInit failed')
+    !
     istat = cusolverDnCreate(cusolv_h)
     if(istat/=CUSOLVER_STATUS_SUCCESS) call error('cusolverDnCreate failed')
 #endif
@@ -303,7 +322,7 @@ contains
     implicit none
     integer :: ierr
     ierr = 0
-#if ( defined _CUDAF || defined  _OPNEACC ) && defined _CUDA
+#if ( defined _CUDAF || defined  _OPENACC ) && defined _CUDA
     ierr = CudaDeviceSynchronize()
     ierr = CudaGetLastError()
 #endif
@@ -318,7 +337,7 @@ contains
     implicit none
     integer :: ierr
     ierr = 0
-#if ( defined _CUDAF || defined  _OPNEACC ) && defined _CUDA
+#if ( defined _CUDAF || defined  _OPENACC ) && defined _CUDA
     ierr = CudaDeviceSynchronize()
 #endif
 #if defined _OPENMP_GPU && defined _HIP

@@ -77,6 +77,9 @@ module collision_el
    !
    subroutine elemental_collision_free(ggw)
      type(elemental_collision), target::ggw
+     logical :: l_allocated
+     !
+     l_allocated = allocated(ggw%gamp)
      !
      YAMBO_FREE_GPU(DEV_VAR(ggw%gamp))
      YAMBO_FREE_GPU(DEV_VAR(ggw%rhotw))
@@ -99,6 +102,8 @@ module collision_el
      YAMBO_FREE(ggw%becprod)
      YAMBO_FREE(ggw%eiqtau)
      !
+     if (.not.l_allocated) return
+     !
      !DEV_ACC exit data delete(ggw)
      !
    end subroutine
@@ -107,6 +112,9 @@ module collision_el
 &                                       CPU_ONLY,GRADIENT,TITLE)
      use electrons,      ONLY:n_spinor
      use FFT_m,          ONLY:fft_size
+     use gpu_m,          ONLY:have_gpu
+     implicit none
+     !
      type(elemental_collision), target ::ggw
      integer,         OPTIONAL :: NG
      integer,         OPTIONAL :: GAMP_NG(2)

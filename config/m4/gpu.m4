@@ -100,12 +100,15 @@ AC_ARG_WITH([cuda-cc],
 
 
 AC_ARG_WITH([cuda-runtime],
-   [AS_HELP_STRING([--with-cuda-runtime=VAL],[CUDA runtime (Pascal: 8+, Volta: 9+) @<:@default=10.1@:>@])],
-   [],[with_cuda_runtime=10.1])
+   [AS_HELP_STRING([--with-cuda-runtime=VAL],[CUDA runtime (Pascal: 8+, Volta: 9+) @<:@default=none, checks if the NVHPC_CUDA_HOME variable is set.@:>@])],
+   [],[with_cuda_runtime=none])
 # 
 AC_ARG_WITH([cuda-int-libs],
    [AS_HELP_STRING([--with-cuda-int-libs=VAL],[CUDA internal libraries () @<:@default=cuda,cufft,cublas,cusolver,cudart@:>@])],
    [],[with_cuda_int_libs=cufft,cublas,cusolver])
+if test x"$enable_cusolvermp" != "xno" ; then
+  with_cuda_int_libs+=",cusolvermp"
+fi
 #
 AC_ARG_ENABLE(nvtx,
         [AS_HELP_STRING([--enable-nvtx=<path>], [Enable NVTX support @<:@default=no@:>@])],[],[enable_nvtx="no"])
@@ -131,7 +134,6 @@ AC_ARG_WITH(mklgpu_libs, [AS_HELP_STRING([--with-mklgpu-libs=<libs>],
 
 use_int_cuda_libs="no"
 use_gpu_libs="no"
-enable_nvtx=no
 DEVXLIB_CUDALIBS=""
 DEVXLIBLIB_FLAGS=""
 GPU_LIBS=""
@@ -187,23 +189,33 @@ if test x"$with_rocm_incs" != x"" ; then  LIBROCM_INCS="$with_rocm_incs" ; fi
 if test x"$with_mklgpu_libs" != x"" ; then MKLGPU_LIBS="$with_mklgpu_libs" ; fi
 
 # Cuda Fortran
+PETSC_FLAGS=" "
 if test x"$enable_cuda_fortran" != "xno" ; then
    #
    def_gpu="-D_GPU -D_CUDA -D_CUDAF"
    #
    # Flags to be passed to the devicexlib library
    #
-   DEVXLIB_FLAGS="--enable-openmp --enable-cuda-fortran --with-cuda-cc=${with_cuda_cc} --with-cuda-runtime=${with_cuda_runtime}"
+   DEVXLIB_FLAGS="--enable-openmp --enable-cuda-fortran --with-cuda-cc=${with_cuda_cc}"
+   if test "x$with_cuda_runtime" != "xnone" ; then
+     DEVXLIB_FLAGS+=" --with-cuda-runtime=${with_cuda_runtime}"
+   fi
    #
    case "${FCVERSION}" in
     *nvfortran*)
-      GPU_FLAGS="-cuda -gpu=cc${with_cuda_cc},cuda${with_cuda_runtime}"
+      GPU_FLAGS="-cuda -gpu=cc${with_cuda_cc}"
+      if test "x$with_cuda_runtime" != "xnone" ; then
+        GPU_FLAGS+=" -gpu=cuda${with_cuda_runtime}";
+      fi
       if test x"$use_int_cuda_libs" = "xyes" ; then
         GPU_FLAGS+=" -cudalib=${with_cuda_int_libs}";
       fi
       ;;
     *)
-      GPU_FLAGS="-Mcuda=cc${with_cuda_cc},cuda${with_cuda_runtime}"
+      GPU_FLAGS="-Mcuda=cc${with_cuda_cc}"
+      if test "x$with_cuda_runtime" != "xnone" ; then
+        GPU_FLAGS+=" -gpu=cuda${with_cuda_runtime}"
+      fi
       if test x"$use_int_cuda_libs" = "xyes" ; then
         GPU_FLAGS+=" -Mcudalib=${with_cuda_int_libs}"
       fi
@@ -217,17 +229,6 @@ if test x"$enable_cuda_fortran" != "xno" ; then
    AC_LANG_POP([Fortran])
    if test "x$have_cudafor" != "xyes"; then
       AC_MSG_ERROR([You do not have the cudafor module. Are you using a PGI/NVIDIA compiler?])
-   fi
-   #
-   if ! test x"$enable_nvtx" = "xno" ; then
-     #
-     if test x"$enable_nvtx" = "xyes" ; then
-        def_gpu="$def_gpu -D_NVTX"
-        GPU_FLAGS="$GPU_FLAGS -lnvToolsExt"
-     elif ! test x"$enable_nvtx" = "x" ; then
-        def_gpu="$def_gpu -D_NVTX"
-        GPU_FLAGS="$GPU_FLAGS -L$enable_nvtx/lib64 -lnvToolsExt"
-     fi
    fi
 fi
 #
@@ -243,14 +244,17 @@ if test x"$enable_openacc" != "xno" ; then
    case "${FCVERSION}" in
     *nvfortran*)
       DEVXLIB_FLAGS+="--enable-openmp"
-      GPU_FLAGS="-acc=gpu,multicore -acclibs -gpu=cc${with_cuda_cc},cuda${with_cuda_runtime} " # -gpu=cc${with_cuda_cc},cuda${with_cuda_runtime}"
+      GPU_FLAGS="-acc=gpu,multicore -acclibs -gpu=cc${with_cuda_cc}"
+      if test "x$with_cuda_runtime" != "xnone" ; then
+        GPU_FLAGS+=" -gpu=cuda${with_cuda_runtime}"
+      fi
       if test x"$use_int_cuda_libs" = "xyes" ; then
         GPU_FLAGS+=" -cudalib=${with_cuda_int_libs}";
       fi
       ;;
     *pgfortran*)
       DEVXLIB_FLAGS+="--enable-openmp"
-      GPU_FLAGS="-acc -acclibs -ta=tesla:cc${with_cuda_cc} "           # -gpu=cc${with_cuda_cc},cuda${with_cuda_runtime}"
+      GPU_FLAGS="-acc -acclibs -ta=tesla:cc${with_cuda_cc} "
       if test x"$use_int_cuda_libs" = "xyes" ; then
         GPU_FLAGS+=" -cudalib=${with_cuda_int_libs}";
       fi
@@ -259,7 +263,6 @@ if test x"$enable_openacc" != "xno" ; then
       GPU_FLAGS="-fopenacc -foffload=-lm  -foffload=-lgfortran" 
       # -foffload=nvptx-none
       # -foffload=amdgcn-amdhsa  -foffload=-march=gfx908 
-      # -gpu=cc${with_cuda_cc},cuda${with_cuda_runtime}
    esac
    #
 fi
@@ -271,8 +274,8 @@ if test x"$enable_openmp5" != "xno" ; then
    # Flags to be passed to the devicexlib library
    #
    def_gpu="-D_GPU -D_OPENMP_GPU"
-   GPU_FLAGS="-fopenmp" # -gpu=cc${with_cuda_cc},cuda${with_cuda_runtime}"
-   DEVXLIB_FLAGS="--enable-openmp5" # --with-cuda-cc=${with_cuda_cc} --with-cuda-runtime=${with_cuda_runtime}"
+   GPU_FLAGS="-fopenmp"
+   DEVXLIB_FLAGS="--enable-openmp5"
    if test x"$LIBROCM_LIBS" != "x" ; then
      DEVXLIB_FLAGS+=" --enable-rocblas --with-rocm-libs=$LIBROCM_LIBS";
      def_gpu="$def_gpu -D_HIP"
@@ -285,6 +288,24 @@ if test x"$enable_openmp5" != "xno" ; then
    #
 fi
 #
+
+# NVTX
+if ! test x"$enable_nvtx" = "xno" ; then
+  #
+  if test x"$enable_nvtx" = "xyes" ; then
+     def_gpu="$def_gpu -D_NVTX"
+     GPU_FLAGS="$GPU_FLAGS -lnvToolsExt"
+  elif ! test x"$enable_nvtx" = "x" ; then
+     def_gpu="$def_gpu -D_NVTX"
+     GPU_FLAGS="$GPU_FLAGS -L$enable_nvtx/lib64 -lnvToolsExt"
+  fi
+fi
+
+# cuSOLVERMp
+if test x"$enable_cusolvermp" != "xno" ; then
+    def_gpu+=" -D_CUSOLVERMP "
+fi
+#
 AC_SUBST(with_cuda_cc)
 AC_SUBST(with_cuda_runtime)
 AC_SUBST(with_cuda_int_libs)
@@ -295,6 +316,7 @@ AC_SUBST(GPU_LIBS)
 AC_SUBST(GPU_INCS)
 AC_SUBST(DEVXLIB_FLAGS)
 AC_SUBST(DEVXLIB_CUDALIBS)
+AC_SUBST(PETSC_FLAGS)
 AC_SUBST(LIBROCM_LIBS)
 AC_SUBST(LIBROCM_INCS)
 AC_SUBST(LIBROCM_PATH)

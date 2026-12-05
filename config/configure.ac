@@ -25,6 +25,7 @@ AC_CONFIG_SRCDIR([driver/yambo.F])
 #
 m4_include([config/m4/yambo_remote_compilation_setup.m4])
 m4_include([config/m4/yambo_specific.m4])
+m4_include([config/m4/yambo_diago.m4])
 # 
 #  General
 #
@@ -56,7 +57,6 @@ ACX_VERSION
 #
 # ============================================================================
 # Current branch
-ACX_BRANCH
 #
 # Checks for library functions.
 # ============================================================================
@@ -164,9 +164,12 @@ if test x"$enable_cuda_fortran" != "xno" ; then GPU_SUPPORT="cudaf"   ; fi
 if test x"$enable_openacc" != "xno"      ; then GPU_SUPPORT="openacc" ; enable_open_mp="no";  fi
 if test x"$enable_openmp5" != "xno"      ; then GPU_SUPPORT="openmp5" ; fi
 #
+AC_ARG_ENABLE(cusolvermp,[AS_HELP_STRING([--enable-cusolvermp],[Enable cuSOLVERMp support @<:@default=no@:>@])],[],[enable_cusolvermp="no"])
+#
 AC_SUBST(enable_cuda_fortran)
 AC_SUBST(enable_openacc)
 AC_SUBST(enable_openmp5)
+AC_SUBST(enable_cusolvermp)
 AC_SUBST(GPU_SUPPORT)
 #
 # ============================================================================
@@ -254,7 +257,9 @@ m4_include([config/m4/iotk.m4])
 m4_include([config/m4/etsf_io.m4])
 m4_include([config/m4/scalapack.m4])
 m4_include([config/m4/petsc_slepc.m4])
+m4_include([config/m4/magma.m4])
 m4_include([config/m4/libcuda.m4])
+m4_include([config/m4/chase.m4])
 m4_include([config/m4/device_xlib.m4])
 #
 AC_LANG_PUSH(Fortran)
@@ -274,6 +279,9 @@ AC_PETSC_SLEPC_SETUP
 # ============================================================================
 # SCALAPACK/BLACS
 AC_SLK_SETUP
+# ============================================================================
+# ChASE
+AC_CHASE_SETUP
 # ============================================================================
 # HDF5 
 AC_HAVE_HDF5_F90
@@ -305,6 +313,11 @@ AC_SET_GPU
 # Device XLIB
 ACX_DEVXLIB
 # ============================================================================
+# Yambo Libs
+AC_YDIAGO
+# MAGMA
+AC_MAGMA_SETUP
+# ============================================================================
 # Prepare the REPORT file variables
 ACX_REPORT()
 # ============================================================================
@@ -316,7 +329,7 @@ AC_CONFIG_FILES([
  config/setup config/mk/global/defs.mk config/report config/msg_ydb
  src/wf_and_fft/sgfft.F src/tools/.objects  
  config/mk/local/defs.mk config/mk/defs.mk sbin/compilation/helper.inc.sh
- include/branch.inc include/driver/editor.h lib/archive/git.list ])
+ include/driver/editor.h lib/archive/git.list ])
 #
 AC_OUTPUT
 #

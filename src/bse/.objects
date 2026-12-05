@@ -1,12 +1,18 @@
 #if defined _SLEPC && !defined _NL
 SLEPC_objects = K_stored_in_a_slepc_matrix.o K_shell_matrix.o K_stored_in_a_nest_matrix.o \
-                K_multiply_by_V_slepc.o K_multiply_by_V_transpose_slepc.o
+                K_multiply_by_V_slepc.o K_multiply_by_V_slepc_nest.o K_multiply_by_V_transpose_slepc.o
 #endif
 #if defined _PAR_IO
 PARIO_objects = K_compress.o
 #endif
 #if defined _SCALAPACK
 SLK_objects = K_inversion_do_it_SLK.o
+#endif
+#if defined _SCALAPACK && defined _YDIAGO
+YDIAGO_objects = K_fill_block_cyclic.o YDIAGO_driver.o
+#endif
+#if defined _CHASE
+CHASE_objects = CHASE_driver.o K_stored_in_a_blacs_matrix.o
 #endif
 objs =	K_blocks.o K_driver_init.o K_dipoles.o K_IP.o K_IP_sort.o \
         K_Transitions_setup.o K_Transition_check.o \
@@ -20,4 +26,4 @@ objs =	K_blocks.o K_driver_init.o K_dipoles.o K_IP.o K_IP_sort.o \
         K_diago_perturbative.o K_diago_response_functions.o K_eps_interpolate.o \
         K_observables.o K_multiply_by_V.o K_multiply_by_V_transpose.o K_dot_product.o K_components_folded_in_serial_arrays.o \
         K_stored_in_a_big_matrix.o \
-        PL_diago_residual.o PL_via_perturbative_inversion.o $(SLEPC_objects) $(SLK_objects)
+        PL_diago_residual.o PL_via_perturbative_inversion.o $(SLEPC_objects) $(SLK_objects) $(YDIAGO_objects) $(CHASE_objects)

@@ -1,4 +1,5 @@
  BSE_utilities.o
+ CHASE_driver.o
  EPS_via_perturbative_inversion.o
  K_Haydock.o
  K_Haydock_gather.o
@@ -30,6 +31,7 @@
  K_eps_interpolate.o
  K_exchange_collisions.o
  K_exchange_kernel.o
+ K_fill_block_cyclic.o
  K_inversion_Lo.o
  K_inversion_do_it_SLK.o
  K_inversion_do_it_full.o
@@ -39,6 +41,7 @@
  K_kernel.o
  K_multiply_by_V.o
  K_multiply_by_V_slepc.o
+ K_multiply_by_V_slepc_nest.o
  K_multiply_by_V_transpose.o
  K_multiply_by_V_transpose_slepc.o
  K_observables.o
@@ -47,8 +50,10 @@
  K_shell_matrix.o
  K_solvers.o
  K_stored_in_a_big_matrix.o
+ K_stored_in_a_blacs_matrix.o
  K_stored_in_a_nest_matrix.o
  K_stored_in_a_slepc_matrix.o
  PL_diago_residual.o
  PL_via_perturbative_inversion.o
+ YDIAGO_driver.o
 

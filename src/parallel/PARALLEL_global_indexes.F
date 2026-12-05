@@ -8,7 +8,7 @@
 subroutine PARALLEL_global_indexes(E,Xk,q,ENVIRONMENT,X,Dip,RESET,Dip_limits_pre_defined)
  !
  ! LOGICALS
- use parallel_m,    ONLY:l_par_X_T,l_par_RT,l_par_SE,l_par_X_G,l_par_X_G_finite_q,&
+ use parallel_m,    ONLY:l_par_X_T,l_par_RT,l_par_SE,l_par_SX,l_par_X_G,l_par_X_G_finite_q,&
 &                        l_par_DIP,l_par_BZINDX,l_par_NL,l_par_SC,l_par_OSCLL
  ! COMMUNICATORS
  use parallel_m,    ONLY:PAR_COM_CON_INDEX_X,PAR_COM_VAL_INDEX_X
@@ -22,7 +22,7 @@ subroutine PARALLEL_global_indexes(E,Xk,q,ENVIRONMENT,X,Dip,RESET,Dip_limits_pre
  use parallel_m,    ONLY:PAR_COM_WORLD,PAR_COM_X_WORLD,PAR_COM_X_WORLD_RL_resolved,COMM_copy
  use parallel_int,  ONLY:PARALLEL_index,PARALLEL_live_message
  use DIPOLES,       ONLY:DIPOLE_t
- use X_m,           ONLY:X_t,l_X_terminator
+ use X_m,           ONLY:X_t,l_X_terminator,X_WeightedBands
  use electrons,     ONLY:levels
  use R_lattice,     ONLY:bz_samp
  use pars,          ONLY:SP
@@ -78,9 +78,10 @@ subroutine PARALLEL_global_indexes(E,Xk,q,ENVIRONMENT,X,Dip,RESET,Dip_limits_pre
  l_par_X_G_finite_q =ENVIRONMENT=="Response_G_space_and_IO"
  l_par_X_G          =ENVIRONMENT=="Response_G_space"
  l_par_SE           =ENVIRONMENT=="Self_Energy"
+ l_par_SX           =ENVIRONMENT=="Sigma_X"
  l_par_RT           =ENVIRONMENT=="Real_Time"
  l_par_NL           =ENVIRONMENT=="Non_Linear"
- l_par_SC           =ENVIRONMENT=="Self_Energy"
+ l_par_SC           =ENVIRONMENT=="Self_Energy".or.ENVIRONMENT=="Sigma_X"
  l_par_OSCLL        =ENVIRONMENT=="Oscillators"
  !
  !==================================
@@ -140,7 +141,8 @@ subroutine PARALLEL_global_indexes(E,Xk,q,ENVIRONMENT,X,Dip,RESET,Dip_limits_pre
  !
  if (      ENVIRONMENT=="DIPOLES")             call PARALLEL_global_DIPOLES(E,Xk,q,ENVIRONMENT)
  !
- if (      ENVIRONMENT=="Self_Energy")         call PARALLEL_global_Self_Energy(E,Xk,q)
+ if (      ENVIRONMENT=="Self_Energy")         call PARALLEL_global_Self_Energy(E,Xk,q,ENVIRONMENT)
+ if (      ENVIRONMENT=="Sigma_X")             call PARALLEL_global_Self_Energy(E,Xk,q,ENVIRONMENT)
  !
  if (      ENVIRONMENT=="Response_T_space")    call PARALLEL_global_Response_T_base(Xk)
  !
@@ -174,12 +176,14 @@ subroutine PARALLEL_global_indexes(E,Xk,q,ENVIRONMENT,X,Dip,RESET,Dip_limits_pre
    PAR_IND_CON_BANDS_X_ID(X_type)=PAR_COM_CON_INDEX_X(X_type)%CPU_id
    !
    if (l_X_terminator) then
-       call PARALLEL_live_message("CON bands",ENVIRONMENT=ENVIRONMENT,&
+       call PARALLEL_live_message(merge("CON bands (provisional)","CON bands              ",X_WeightedBands),&
+&                             ENVIRONMENT=ENVIRONMENT,&
 &                             LOADED=PAR_IND_CON_BANDS_X(X_type)%n_of_elements(PAR_COM_CON_INDEX_X(X_type)%CPU_id+1),&
 &                             TOTAL=PAR_n_c_bands(2)-PAR_n_v_bands(1)+1,&
 &                             NCPU=PAR_COM_CON_INDEX_X(X_type)%n_CPU)
    else
-       call PARALLEL_live_message("CON bands",ENVIRONMENT=ENVIRONMENT,&
+       call PARALLEL_live_message(merge("CON bands (provisional)","CON bands              ",X_WeightedBands),&
+&                             ENVIRONMENT=ENVIRONMENT,&
 &                             LOADED=PAR_IND_CON_BANDS_X(X_type)%n_of_elements(PAR_COM_CON_INDEX_X(X_type)%CPU_id+1),&
 &                             TOTAL=PAR_n_c_bands(2)-PAR_n_c_bands(1)+1,&
 &                             NCPU=PAR_COM_CON_INDEX_X(X_type)%n_CPU)

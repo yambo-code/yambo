@@ -82,15 +82,15 @@ subroutine K_exchange_collisions(iq,Xk,i_T_grp,NG,l_bs_exch_wf_in_loop)
    !
    l_load_WFs= l_bs_exch_wf_in_loop .and. (NK(1)/=min(i_k,i_p).or.NK(2)/=max(i_k,i_p))
    if (l_load_WFs) then
-#if defined(__NOTNOW) && ! defined(_CUDA)
-     !$omp critical
+#if defined(__NOTNOW)
+     !DEV_OMP critical
 #endif
      if (NK(2)/=-1) call WF_free(WF,keep_fft=.true.,keep_states_to_load=.true.)
      NK=(/min(i_k,i_p),max(i_k,i_p)/)
      call WF_load(WF,NG(1),NG(2),BS_bands,NK,k_extrema_only=.true.,quiet=.true.,&
      &            space='R',title="Kernel exch",keep_states_to_load=.true.)
-#if defined(__NOTNOW) && ! defined(_CUDA)
-     !$omp end critical
+#if defined(__NOTNOW)
+     !DEV_OMP end critical
 #endif
    endif
    !
@@ -138,7 +138,7 @@ subroutine K_exchange_collisions(iq,Xk,i_T_grp,NG,l_bs_exch_wf_in_loop)
        O_x_sym_p => DEV_VAR(BS_T_grp(i_T_grp_last_with_identity_sym)%O_x)
        !
        !DEV_ACC_DEBUG data present(O_x_p,O_x_sym_p,g_rot,sop_inv)
-       !DEV_ACC parallel loop private(i_g1,i_g2)
+       !DEV_ACC parallel loop private(i_g1,i_g2) async
        !DEV_CUF kernel do (1) <<<*,*>>>
        !DEV_OMP parallel do default(shared), private(i_g1,i_g2)
        do i_g1=2,BS_n_g_exch

@@ -1,3 +1,6 @@
+jobs/hBN/*
+jobs/Silicon/*
+*/*.mk
 # DEPS #
 ########
 modulesdep.list
@@ -47,6 +50,9 @@ lib/archive/Ydriver
 lib/yambo/Ydriver/yambo/include/editor.h
 lib/yambo/Ydriver/yambo/include/version.h
 include/version/version.h
+include/version/build_provenance.h
+config/build-provenance.txt
+bin/*.provenance
 include/driver/editor.h
 include/branch.inc
 src/tools/.objects
@@ -63,6 +69,8 @@ include/system/*
 lib/install/make_iotk.inc
 lib/iotk/make.sys
 lib/iotk/make_iotk.inc
+lib/ydiago/make_ydiago.inc
+lib/magma/make_magma.inc
 lib/yambo
 lib/*/*stamp
 lib/*/package-installed
@@ -77,10 +85,12 @@ lib/*/lapack-*
 lib/*/fftw-*
 lib/*/blacs*
 lib/*/scalapack-*
+lib/*/elpa-*
 lib/*/petsc-*
 lib/*/slepc-*
 lib/*/futile*
 lib/*/yaml*
+lib/*/Ydiago*
 lib/*/devicexlib*
 lib/hdf5/hdf5*
 lib/external/*

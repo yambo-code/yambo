@@ -34,7 +34,7 @@ subroutine X_redux(iq,what,X_par,Xw,X)
  use wrapper,       ONLY:M_by_M
  use interfaces,    ONLY:LINEAR_ALGEBRA_driver,MATRIX_transfer
  use stderr,        ONLY:intc
- use X_m,           ONLY:X_t,X_use_lin_sys,X_use_gpu,X_par_lower_triangle,X_redux_build_kernel
+ use X_m,           ONLY:X_t,X_use_lin_sys,X_use_gpu,X_redux_build_kernel
  use TDDFT,         ONLY:FXC_n_g_corr,F_xc_gspace,FXC_LRC_alpha,FXC_LRC_beta,FXC_SVD_digits
  use timing_m,      ONLY:timing
  use devxlib,       ONLY:devxlib_memset_d,devxlib_memcpy_h2d,devxlib_memcpy_d2d,&
@@ -74,22 +74,20 @@ subroutine X_redux(iq,what,X_par,Xw,X)
  ! compute X on GPU if compiled with GPU support,
  ! unless GPU-usage is switch-off from input
  !
- ! Main logic:
- ! if SLK are present .and. ncpu_SLK >1 .and. CUDA => SLK on CPU
- ! otherwise a problem is obtained since SLK doesn't work on GPU yet
- !
  compute_on_gpu=have_gpu.and.X_use_gpu
  !
- if (PAR_COM_SLK%n_CPU>=4.and.have_gpu) compute_on_gpu=.false.
- !
- ! AF_FIX: openacc + GPU linalg should be enabled
- if (have_openacc) compute_on_gpu=.false.
+#ifndef _CUSOLVERMP
+  if (PAR_COM_SLK%n_CPU>=4.and.have_gpu) compute_on_gpu=.false.
+#endif
  !
  ! AMD-GPUs + GPU linalg not yet implemented
  if (have_hip) compute_on_gpu=.false.
  !
  ! Intel-GPUs + GPU linalg not yet implemented
  if (have_mklgpu) compute_on_gpu=.false.
+ !
+ ! Switch off GPU support for (deprecated) INV+MatMul solution
+ if (.not.X_use_lin_sys) compute_on_gpu=.false.
  !
  if (have_gpu) call msg('s','[LA] '//what//' compute_on_gpu ',compute_on_gpu )
  !
@@ -160,12 +158,6 @@ subroutine X_redux(iq,what,X_par,Xw,X)
 &                                                   SND=X_par%INTRA_comm%CPU_id==0,&
 &                                                   RCV=i_LA_pool==PAR_COM_SLK_INDEX_local%CPU_id+1,&
 &                                                   COMM=PAR_COM_X_WORLD,COMM_name="X_redux_1_"//trim(intc(i_LA_pool)))
-     if(allocated(X_par_lower_triangle%blc)) then
-       call MATRIX_transfer(M_in=X_par_lower_triangle,M_out=Xo,INDEX_in=iw_X(1),&
-&                                                   SND=X_par%INTRA_comm%CPU_id==0,&
-&                                                   RCV=i_LA_pool==PAR_COM_SLK_INDEX_local%CPU_id+1,&
-&                                                   COMM=PAR_COM_X_WORLD,COMM_name="X_redux_1_"//trim(intc(i_LA_pool)))
-     endif
      !
    enddo
    !
@@ -249,7 +241,6 @@ subroutine X_redux(iq,what,X_par,Xw,X)
      !                  BUFFER%blc(:,:,BUFFER%I) =  Xo%blc(:,:,1)
      !endif
      !
-     !call LINEAR_ALGEBRA_driver(LIN_SYS,M_slk=KERNEL,B_slk=BUFFER)
      call LINEAR_ALGEBRA_driver(LIN_SYS,M_slk=KERNEL,B_slk=Xo)
      !
    else
@@ -271,7 +262,7 @@ subroutine X_redux(iq,what,X_par,Xw,X)
      if (compute_on_gpu) then
         !
         !DEV_ACC_DEBUG data present(Xo_p,bare_qpg)
-        !DEV_ACC parallel loop collapse(2)
+        !DEV_ACC parallel loop collapse(2) async
         !DEV_CUF kernel do(2)
         !DEV_OMPGPU target map(present,alloc:Xo_p,bare_qpg)
         !DEV_OMPGPU teams loop collapse(2)
@@ -393,11 +384,11 @@ end subroutine
      !
      if (compute_on_gpu) then
        !
-       KERNEL_p => DEV_VAR(KERNEL%blc)(:,:,:)
-       Xo_p     => DEV_VAR(Xo%blc)(:,:,:)
+       KERNEL_p => DEV_VAR(KERNEL%blc)
+       Xo_p     => DEV_VAR(Xo%blc)
        !
        !DEV_ACC_DEBUG data present(KERNEL_p,Xo_p,bare_qpg)
-       !DEV_ACC parallel loop collapse(2)
+       !DEV_ACC parallel loop collapse(2) async
        !DEV_CUF kernel do(2) <<<*,*>>>
        !DEV_OMPGPU target map(present,alloc:KERNEL_p,Xo_p,bare_qpg)
        !DEV_OMPGPU teams loop collapse(2)

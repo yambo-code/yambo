@@ -22,7 +22,7 @@ subroutine SERIAL_diago(n,M,E,V_left,V_right)
  use linear_algebra,ONLY:LINEAR_ALGEBRA_error,LINEAR_ALGEBRA_WS_reset,LALGEBRA_WS,&
 &                        magma_init_done,magma_setup,la_xgeev
 #if defined _MAGMA
- use magma,         ONLY:magmaf_cgeev_m,magmaf_zgeev_m
+ use magma,         ONLY:magmaf_cgeev_m,magmaf_zgeev_m,magmaf_getdevice,magmaf_setdevice
  use com,           ONLY:msg
 #endif
 #if defined _MAGMA && defined _OPENMP
@@ -34,6 +34,9 @@ subroutine SERIAL_diago(n,M,E,V_left,V_right)
  integer           :: n
  complex(SP)       :: M(n,n),E(n),V_left(n,n),V_right(n,n)
  type(LALGEBRA_WS) :: WS
+#if defined _MAGMA
+ integer           :: dev
+#endif
 #if defined _MAGMA && defined _OPENMP
  integer           :: nthreads_save
 #endif
@@ -58,6 +61,9 @@ subroutine SERIAL_diago(n,M,E,V_left,V_right)
    call magma_setup()
  endif
  !
+ ! the multi-GPU (_m) routines switch device internally: restore ours afterwards
+ call magmaf_getdevice(dev)
+ !
  ! thread safety
 #  if defined _OPENMP
  nthreads_save=omp_get_max_threads()
@@ -81,6 +87,7 @@ subroutine SERIAL_diago(n,M,E,V_left,V_right)
  !
  call msg('sr','[LA] Non-hermitian diagonalization with MAGMA')
  call magmaf_xgeev_m('V','V',n,M,n,E,V_left,n,V_right,n,WS%v_cmplx,WS%dim,WS%v_real,WS%i_fail)
+ call magmaf_setdevice(dev)
  !
 #  if defined _OPENMP
  call omp_set_num_threads(nthreads_save)

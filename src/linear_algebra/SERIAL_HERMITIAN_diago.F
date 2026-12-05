@@ -18,7 +18,8 @@ subroutine SERIAL_HERMITIAN_diago(n,M,E)
  use linear_algebra, ONLY:LINEAR_ALGEBRA_error,LINEAR_ALGEBRA_WS_reset,LALGEBRA_WS,&
 &                         magma_init_done,magma_setup,la_xheev
 #if defined _MAGMA
- use magma,          ONLY:magmaf_cheevd_m,magmaf_zheevd_m,magmaf_num_gpus
+ use magma,          ONLY:magmaf_cheevd_m,magmaf_zheevd_m,magmaf_num_gpus,&
+&                         magmaf_getdevice,magmaf_setdevice
  use com,            ONLY:msg
 #endif
 #if defined _MAGMA && defined _OPENMP
@@ -35,7 +36,7 @@ subroutine SERIAL_HERMITIAN_diago(n,M,E)
  integer           :: lwork,lrwork,liwork
  type(LALGEBRA_WS) :: WS
 #if defined _MAGMA
- integer           :: ngpu
+ integer           :: ngpu,dev
 #  if defined _OPENMP
  integer           :: nthreads_save
 #  endif
@@ -63,6 +64,9 @@ subroutine SERIAL_HERMITIAN_diago(n,M,E)
    call magma_setup()
  endif
  ngpu=max(1,magmaf_num_gpus())
+ !
+ ! the multi-GPU (_m) routines switch device internally: restore ours afterwards
+ call magmaf_getdevice(dev)
  !
  ! thread safety
 #  if defined _OPENMP
@@ -111,6 +115,7 @@ subroutine SERIAL_HERMITIAN_diago(n,M,E)
  !
  call magmaf_xheevd_m(ngpu,'V','U',n,M,size(M,1),E,WS%v_cmplx,lwork,WS%v_real,&
 &                     lrwork,WS%v_int,liwork,WS%i_fail)
+ call magmaf_setdevice(dev)
  if(WS%i_fail/=0) call LINEAR_ALGEBRA_error(subname,'performing MAGMA ?HEEVD')
  !
 #  if defined _OPENMP

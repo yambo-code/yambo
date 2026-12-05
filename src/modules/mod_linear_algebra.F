@@ -10,7 +10,7 @@ module linear_algebra
  use iso_fortran_env,  ONLY: int64
  use pars,             ONLY: SP,schlen
 #ifdef _MAGMA
- use magma,            ONLY: magmaf_init,magmaf_queue_create
+ use magma,            ONLY: magmaf_init,magmaf_queue_create,magmaf_getdevice,magmaf_setdevice
 #endif
  !
 #include<dev_defs.h>
@@ -200,8 +200,16 @@ module linear_algebra
    !
    subroutine magma_setup()
 #ifdef _MAGMA
+     integer :: dev
+     !
+     ! Keep the device assigned to this MPI task (see gpu_setup):
+     ! magmaf_queue_create(dev,...) also makes dev the current device,
+     ! so a queue on device 0 would move every task onto GPU 0.
+     !
+     call magmaf_getdevice( dev )
      call magmaf_init()
-     call magmaf_queue_create( 0, magma_queue )
+     call magmaf_queue_create( dev, magma_queue )
+     call magmaf_setdevice( dev )
      magma_init_done=.true.
 #endif
    end subroutine

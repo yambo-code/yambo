@@ -110,15 +110,23 @@
 
 #else
 
+/* No OPENACC/OPENMP_GPU: DEV_VAR(x) can be x itself (CPU build), which is already
+   allocated by the host YAMBO_ALLOC. Allocate only if not yet allocated, as in the GPU branch. */
 #define YAMBO_ALLOC_GPU(x,SIZE) \
+  if (.not.allocated(x)) then NEWLINE \
   allocate(x SIZE,  &NEWLINE& stat=MEM_err,errmsg=MEM_msg)NEWLINE \
-  YAMBO_ALLOC_CHECK(x)
+  YAMBO_ALLOC_CHECK(x) NEWLINE \
+  endif
 #define YAMBO_ALLOC_GPU_SOURCE(x,y) \
+  if (.not.allocated(x)) then NEWLINE \
   allocate(x, source=y,  &NEWLINE& stat=MEM_err,errmsg=MEM_msg)NEWLINE \
-  YAMBO_ALLOC_CHECK(x)
+  YAMBO_ALLOC_CHECK(x) NEWLINE \
+  endif
 #define YAMBO_ALLOC_GPU_MOLD(x,y) \
+  if (.not.allocated(x)) then NEWLINE \
   allocate(x, mold=y,  &NEWLINE& stat=MEM_err,errmsg=MEM_msg)NEWLINE \
-  YAMBO_ALLOC_CHECK(x)
+  YAMBO_ALLOC_CHECK(x) NEWLINE \
+  endif
 
 #define YAMBO_FREE_GPU(x) \
   if (.not.allocated(x)) &NEWLINE& call MEM_free(QUOTES x QUOTES,int(-1,KIND=IPL))NEWLINE \

@@ -502,7 +502,7 @@ module wrapper
      !DEV_ACC_DEBUG data present(CX,CY,CZ)
      !DEV_ACC parallel loop reduction(+:ctmp) async
      !DEV_CUF kernel do(1) <<<*,*>>>
-     !DEV_OMPGPU target map(present,alloc:CX,CY,CZ) map(tofrom:ctmp)
+     !DEV_OMPGPU target map(DEV_PALLOC_M:CX,CY,CZ) map(tofrom:ctmp)
      !DEV_OMPGPU teams loop reduction(+:ctmp)
      !DEV_OMP parallel do default(shared), private(i), reduction(+:ctmp)
      do i = bounds_(1),bounds_(2)
@@ -661,7 +661,7 @@ module wrapper
      !DEV_ACC_DEBUG data present(CX,CY,CZ)
      !DEV_ACC parallel loop reduction(+:ctmp) async
      !DEV_CUF kernel do(1) <<<*,*>>>
-     !DEV_OMPGPU target map(present,alloc:CX,CY,CZ) map(tofrom:ctmp)
+     !DEV_OMPGPU target map(DEV_PALLOC_M:CX,CY,CZ) map(tofrom:ctmp)
      !DEV_OMPGPU teams loop reduction(+:ctmp)
      do i = 1, N
        ctmp=ctmp+CX(i)*CY(i)*CZ(i)
@@ -719,7 +719,7 @@ module wrapper
      !DEV_ACC_DEBUG data present(CX,CY,CZ)
      !DEV_ACC parallel loop async
      !DEV_CUF kernel do(1) <<<*,*>>>
-     !DEV_OMPGPU target map(present,alloc:CX,CY,CZ)
+     !DEV_OMPGPU target map(DEV_PALLOC_M:CX,CY,CZ)
      !DEV_OMPGPU teams loop
      !DEV_OMP parallel do default(shared), private(i)
      do i=1,N

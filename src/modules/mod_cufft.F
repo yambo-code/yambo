@@ -5,8 +5,10 @@ module cufft_m
   use iso_c_binding
 #if defined _CUDAF
   use cufft
-#elif defined _OPENACC
+#elif defined _OPENACC || (defined _OPENMP_GPU && defined _CUDA)
+#if defined _OPENACC
   use openacc
+#endif
   implicit none
 
   integer(c_int), parameter :: CUFFT_FORWARD = -1

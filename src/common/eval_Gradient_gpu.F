@@ -116,7 +116,7 @@ subroutine eval_Gradient(f,f_gradient,spinor_size,f_type)
    !DEV_ACC_DEBUG data present(Vr_p,V3g_p,fft_g_table,g_vec)
    !DEV_ACC parallel loop collapse(2) async
    !DEV_CUF kernel do(2) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:Vr_p,V3g_p,fft_g_table,g_vec)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:Vr_p,V3g_p,fft_g_table,g_vec)
    !DEV_OMPGPU teams loop collapse(2)
    do ic = 1,3
    do ig = 1,ng_
@@ -133,7 +133,7 @@ subroutine eval_Gradient(f,f_gradient,spinor_size,f_type)
      !DEV_ACC_DEBUG data present(Vr_p,V3g_p,fft_g_table)
      !DEV_ACC parallel loop async
      !DEV_CUF kernel do(1) <<<*,*>>>
-     !DEV_OMPGPU target map(present,alloc:Vr_p,V3g_p,fft_g_table)
+     !DEV_OMPGPU target map(DEV_PALLOC_M:Vr_p,V3g_p,fft_g_table)
      !DEV_OMPGPU teams loop
      do ig = 1, ng_
        Vr_p(DEV_VAR(fft_g_table)(ig,1)) = V3g_p(ig,ic)

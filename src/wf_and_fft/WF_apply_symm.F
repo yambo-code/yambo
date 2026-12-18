@@ -55,7 +55,7 @@ subroutine DEV_SUB(WF_apply_symm)(isc,WF_symm)
    !DEV_ACC_DEBUG data present(WF_p,WF_symm,fft_rot_r)
    !DEV_ACC parallel loop async
    !DEV_CUF kernel do(1) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:WF_p,WF_symm,fft_rot_r)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:WF_p,WF_symm,fft_rot_r)
    !DEV_OMPGPU teams loop
    !DEV_OMP parallel do default(shared), private(ifft)
    do ifft = 1, fft_size
@@ -71,7 +71,7 @@ subroutine DEV_SUB(WF_apply_symm)(isc,WF_symm)
    !DEV_ACC_DEBUG data present(WF_p,WF_symm,fft_rot_r,spin_sop)
    !DEV_ACC parallel loop async
    !DEV_CUF kernel do(1) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:WF_p,WF_symm,fft_rot_r,spin_sop)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:WF_p,WF_symm,fft_rot_r,spin_sop)
    !DEV_OMPGPU teams loop
    !DEV_OMP parallel do default(shared), private(ifft)
    do ifft = 1, fft_size

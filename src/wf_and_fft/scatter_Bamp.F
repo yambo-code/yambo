@@ -80,7 +80,7 @@ subroutine DEV_SUB(scatter_Bamp)(isc)
  !DEV_ACC_DEBUG data present(rho_tw_rs_p,WF_symm_i_p,WF_symm_o_p)
  !DEV_ACC parallel loop async
  !DEV_CUF kernel do(1) <<<*,*>>>
- !DEV_OMPGPU target map(present,alloc:rho_tw_rs_p,WF_symm_i_p,WF_symm_o_p)
+ !DEV_OMPGPU target map(DEV_PALLOC_M:rho_tw_rs_p,WF_symm_i_p,WF_symm_o_p)
  !DEV_OMPGPU teams loop
  !DEV_OMP parallel default(shared), private(ir)
  !DEV_OMP do
@@ -92,7 +92,7 @@ subroutine DEV_SUB(scatter_Bamp)(isc)
  if (n_spinor==2) then
    !DEV_ACC parallel loop async
    !DEV_CUF kernel do(1) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:rho_tw_rs_p,WF_symm_i_p,WF_symm_o_p)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:rho_tw_rs_p,WF_symm_i_p,WF_symm_o_p)
    !DEV_OMPGPU teams loop
    !DEV_OMP do
    do ir = 1, fft_size
@@ -169,7 +169,7 @@ subroutine DEV_SUB(scatter_Bamp)(isc)
    !DEV_ACC_DEBUG data present(rhotw_p,rho_tw_rs_p,fft_g_table)
    !DEV_ACC parallel loop async
    !DEV_CUF kernel do(1) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:rhotw_p,rho_tw_rs_p,fft_g_table)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_p,rho_tw_rs_p,fft_g_table)
    !DEV_OMPGPU teams loop
    !DEV_OMP parallel do default(shared), private(ig)
    do ig = 1, isc_ngrho
@@ -183,7 +183,7 @@ subroutine DEV_SUB(scatter_Bamp)(isc)
    !DEV_ACC_DEBUG data present(rhotw_p,rho_tw_rs_p,fft_g_table,g_rot)
    !DEV_ACC parallel loop async
    !DEV_CUF kernel do(1) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:rhotw_p,rho_tw_rs_p,fft_g_table,g_rot)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_p,rho_tw_rs_p,fft_g_table,g_rot)
    !DEV_OMPGPU teams loop
    !DEV_OMP parallel do default(shared), private(ig)
    do ig = 1, isc_ngrho

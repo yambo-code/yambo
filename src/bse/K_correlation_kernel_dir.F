@@ -47,6 +47,8 @@ function K_correlation_kernel_dir(i_block,i_p,i_pmq,                            
  !DEV_ACC_DEBUG data present(O_c_d_iO1,O_c_d_iO2,G_m_G,g_rot,O1,O2)
  !DEV_ACC parallel loop private(i_g1,i_g2,i_g3) async
  !DEV_CUF kernel do(1) <<<*,*>>>
+ !DEV_OMPGPU target map(DEV_PALLOC_M:O_c_d_iO1,O_c_d_iO2,G_m_G,g_rot,O1,O2)
+ !DEV_OMPGPU teams loop private(i_g1,i_g2,i_g3)
  !DEV_OMP parallel do default(shared), private(i_g1,i_g2,i_g3)
  do i_g1=1,BS_n_g_W
    i_g2=DEV_VAR(G_m_G)(DEV_VAR(g_rot)(i_g1,iq_W_s)   ,ig_W   )
@@ -55,6 +57,7 @@ function K_correlation_kernel_dir(i_block,i_p,i_pmq,                            
    O2(i_g1)=O_c_d_iO2(i_g3)
  enddo
  !DEV_OMP end parallel do
+ !DEV_OMPGPU end target
  !DEV_ACC_DEBUG end data
  !
  if (     BS_W_is_diagonal) call V_by_V_pwise_gpu(BS_n_g_W,O_times_W,O1,BS_W(:,1,iq_W))

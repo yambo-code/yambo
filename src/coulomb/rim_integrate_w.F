@@ -171,7 +171,7 @@ subroutine rim_integrate_w(iq,qr,qr_d,N_out,em1_anis,Xw)
        !DEV_ACC_DEBUG data present(f_coeff_p,qr)
        !DEV_ACC parallel loop async private(i3,func) reduction(+:RIM_acc)
        !DEV_CUF kernel do(1) <<<*,*>>>
-       !DEV_OMPGPU target map(present,alloc:f_coeff_p,qr)
+       !DEV_OMPGPU target map(DEV_PALLOC_M:f_coeff_p,qr)
        !DEV_OMPGPU teams loop private(i3,func) reduction(+:RIM_acc)
        !
        do i3=1,RIM_n_rand_pts
@@ -213,10 +213,17 @@ subroutine rim_integrate_w(iq,qr,qr_d,N_out,em1_anis,Xw)
  !
  RIM_W(:,iq,:,:)=aux_RIM_W(:,:,:)
  !
- ! note: vslab is freed on CPU at the end of the routine
- YAMBO_FREE_GPU(DEV_VAR(vslab))
+ if (have_gpu) then
+   YAMBO_FREE_GPU(DEV_VAR(vslab))
+ endif
  !
- if (iq>1) return
+ ! note: vslab is freed on CPU at the end of the routine
+ !       for iq==1
+ if (iq>1) then
+   YAMBO_FREE(vslab)
+   return
+ endif
+
  !
  ! head q == 0
  !

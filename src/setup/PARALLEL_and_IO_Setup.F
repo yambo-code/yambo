@@ -26,7 +26,7 @@ subroutine PARALLEL_and_IO_Setup(en,k)
 &                         n_threads_NL,n_threads,n_threads_OSCLL
  use y_memory,       ONLY:USER_MEM_limit_string
  use LIVE_t,         ONLY:USER_wall_time_string
- use gpu_m,          ONLY:gpu_visible_devices,have_gpu_devices,gpu_subscription,gpu_str
+ use gpu_m,          ONLY:gpu_visible_devices,gpu_subscription,gpu_str,gpu_n_devices,gpu_n_used
 #if defined _GPU
  use gpu_m,          ONLY:gpu_GetDevice
 #endif
@@ -109,9 +109,20 @@ subroutine PARALLEL_and_IO_Setup(en,k)
  call msg('r', 'Nodes IO            ',n_IO_nodes)
 #ifdef _GPU
  call msg('r', 'GPU support         ',"yes  ("//trim(gpu_str)//")")
- call msg('r', 'GPU devices         ',have_gpu_devices)
- if (len_trim(gpu_visible_devices)>0) call msg('r', 'GPU visible dev    ',trim(gpu_visible_devices))
- call msg('r', 'MPI tasks / GPU     ',gpu_subscription)
+ !
+ ! GPUs are assigned in gpu_setup with the device count of the runtime: the *_VISIBLE_DEVICES
+ ! variables only restrict the devices the runtime can see
+ !
+ if (gpu_n_devices>0) call msg('r', 'GPU devices / node  ',gpu_n_devices)
+ if (len_trim(gpu_visible_devices)>0) then
+   call msg('r', 'GPU visible devices ',trim(gpu_visible_devices))
+ else
+   call msg('r', 'GPU visible devices ','all (*_VISIBLE_DEVICES not set)')
+ endif
+ if (gpu_n_devices>0) then
+   call msg('r', 'GPUs used / node    ',gpu_n_used)
+   call msg('r', 'MPI tasks / GPU     ',gpu_subscription)
+ endif
  ierr = gpu_GetDevice(i_dev)
  call msg('s', 'MPI assigned to GPU ',i_dev)
 #endif

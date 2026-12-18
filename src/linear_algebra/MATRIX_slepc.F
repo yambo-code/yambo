@@ -14,6 +14,19 @@
 #include <slepc/finclude/slepcsys.h>
 #include <slepc/finclude/slepceps.h>
 !
+! Fortran pointer access to Vec arrays: PETSc < 3.23 provides it through the
+! *F90 routines (the plain names are the F77 array+offset interface and lead to
+! memory corruption when called with a pointer). From PETSc 3.23 the F90 suffix
+! has been dropped.
+!
+#if PETSC_VERSION_MAJOR < 3 || (PETSC_VERSION_MAJOR == 3 && PETSC_VERSION_MINOR < 23)
+#  define YAMBO_VecGetArrayRead     VecGetArrayReadF90
+#  define YAMBO_VecRestoreArrayRead VecRestoreArrayReadF90
+#else
+#  define YAMBO_VecGetArrayRead     VecGetArrayRead
+#  define YAMBO_VecRestoreArrayRead VecRestoreArrayRead
+#endif
+!
 subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
  !
  ! 10/06/2016 HM
@@ -21,7 +34,7 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
  ! This routine can be called from within Matrix_driver.F but should be kept in
  ! a separate source file for clarity.
  !
- use pars,          ONLY : SP,cI
+ use pars,          ONLY : SP,cI,schlen
  use units,         ONLY : HA2EV
  use com,           ONLY : msg
  use stderr,        ONLY : intc
@@ -87,6 +100,18 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
  !
  logical           :: l_precondition
  character(len=30) :: rowfmt
+ character(schlen) :: BSS_slepc_precondition_out
+ !
+ ! LU factorization packages, in order of preference. The PETSc native one only
+ ! works on sequential matrices (i.e. 1 MPI task); the others must be compiled in PETSc.
+ integer, parameter                 :: n_lu_solvers=7
+ MatSolverType, parameter           :: lu_solvers(n_lu_solvers)=[character(len=80) :: &
+ &                                     MATSOLVERPETSC,MATSOLVERMUMPS,MATSOLVERSUPERLU_DIST,&
+ &                                     MATSOLVERSCALAPACK,MATSOLVERELEMENTAL,MATSOLVERMKL_CPARDISO,&
+ &                                     MATSOLVERSTRUMPACK]
+ MatSolverType                      :: lu_solver
+ PetscBool                          :: l_lu_available
+ integer                            :: i_solver
  !
  !
  call MatGetSize(M_slepc,Nsize,Msize,ierr)
@@ -218,12 +243,39 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
    ! Pass pckind to slepc
    call PCSetType(pc,pckind,ierr)
    !
+   if (trim(pckind)==trim(PCLU)) then
+     !
+     ! LU needs a factorization package supporting the matrix type. With more than one
+     ! MPI task the matrix is distributed (mpidense/mpiaij) and PETSc can factorize it only
+     ! through external packages (MUMPS, SuperLU_dist, ScaLAPACK, ...). If none is available,
+     ! EPSSolve fails in STSetUp. In that case gather the whole matrix on each task
+     ! (PCREDUNDANT) and use there the sequential LU factorization.
+     !
+     lu_solver=" "
+     do i_solver=1,n_lu_solvers
+       call MatGetFactorAvailable(M_slepc,lu_solvers(i_solver),MAT_FACTOR_LU,l_lu_available,ierr)
+       if (ierr==0.and.l_lu_available) then
+         lu_solver=lu_solvers(i_solver)
+         exit
+       endif
+     enddo
+     !
+     if (len_trim(lu_solver)>0) then
+       call PCFactorSetMatSolverType(pc,lu_solver,ierr)
+     else
+       call warning(" [SLEPC] No parallel LU solver available in PETSc. Using redundant sequential LU")
+       pckind=PCREDUNDANT
+       call PCSetType(pc,pckind,ierr)
+     endif
+     !
+   endif
+   !
    !call STSetType(st,stkind,ierr)
    !call KSPSetType(ksp,kspkind,ierr)
    !if (l_precondition) call PCSetType(pc,pckind,ierr)
  endif
  !
- BSS_slepc_precondition=trim(stkind)//"+"//trim(kspkind)//"+"//trim(pckind)
+ BSS_slepc_precondition_out=trim(stkind)//"+"//trim(kspkind)//"+"//trim(pckind)
  !
  if (BSS_slepc_extraction == 'ritz')              extr = EPS_RITZ
  if (BSS_slepc_extraction == 'harmonic')          extr = EPS_HARMONIC         
@@ -296,7 +348,7 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
  !
  call msg( 'sr', '[SLEPC] Approach                          ',BSS_slepc_approach)
  !
- call msg( 'sr', '[SLEPC] Precondition method               ',BSS_slepc_precondition)
+ call msg( 'sr', '[SLEPC] Precondition method               ',BSS_slepc_precondition_out)
  call msg( 'sr', '[SLEPC] Extraction method                 ',BSS_slepc_extraction)
  call msg( 'sr', '[SLEPC] Number of requested eigenvalues   ', n_eig ) 
  !
@@ -376,12 +428,12 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
      call VecScatterEnd(vs,xup,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
      call VecScatterEnd(vs2,xdown,vout2,INSERT_VALUES,SCATTER_FORWARD,ierr)
      !
-     call VecGetArrayRead(vout,xsr,ierr)
+     call YAMBO_VecGetArrayRead(vout,xsr,ierr)
      V_right(1:Nsize/2, i_eig+1) = cmplx(xsr,kind=SP)
-     call VecRestoreArrayRead(vout,xsr,ierr)
-     call VecGetArrayRead(vout2,xsr,ierr)
+     call YAMBO_VecRestoreArrayRead(vout,xsr,ierr)
+     call YAMBO_VecGetArrayRead(vout2,xsr,ierr)
      V_right(Nsize/2+1:Nsize, i_eig+1) = cmplx(xsr,kind=SP)
-     call VecRestoreArrayRead(vout2,xsr,ierr)
+     call YAMBO_VecRestoreArrayRead(vout2,xsr,ierr)
      !
      call VecRestoreSubVector(xr,is(1),xup,ierr)
      call VecRestoreSubVector(xr,is(2),xdown,ierr)
@@ -396,12 +448,12 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
        call VecScatterEnd(vs,xup,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
        call VecScatterEnd(vs2,xdown,vout2,INSERT_VALUES,SCATTER_FORWARD,ierr)
        !
-       call VecGetArrayRead(vout,xsr_left,ierr)
+       call YAMBO_VecGetArrayRead(vout,xsr_left,ierr)
        V_left(1:Nsize/2, i_eig+1) = cmplx(xsr_left,kind=SP)
-       call VecRestoreArrayRead(vout,xsr_left,ierr)
-       call VecGetArrayRead(vout2,xsr_left,ierr)
+       call YAMBO_VecRestoreArrayRead(vout,xsr_left,ierr)
+       call YAMBO_VecGetArrayRead(vout2,xsr_left,ierr)
        V_left(Nsize/2+1:Nsize, i_eig+1) = cmplx(xsr_left,kind=SP)
-       call VecRestoreArrayRead(vout2,xsr_left,ierr)
+       call YAMBO_VecRestoreArrayRead(vout2,xsr_left,ierr)
        !
        call VecRestoreSubVector(xr_left,is(1),xup,ierr)
        call VecRestoreSubVector(xr_left,is(2),xdown,ierr)
@@ -412,10 +464,10 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
      call VecScatterBegin(vs,xr,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
      call VecScatterEnd(vs,xr,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
      !
-     call VecGetArrayRead(vout,xsr,ierr)
+     call YAMBO_VecGetArrayRead(vout,xsr,ierr)
      V_right(:, i_eig+1) = cmplx(xsr,kind=SP)
      !if (BSS_slepc_double_grp) V_right(BS_K_dim(1)+1:,i_eig+1)=cI*V_right(BS_K_dim(1)+1:,i_eig+1)
-     call VecRestoreArrayRead(vout,xsr,ierr)
+     call YAMBO_VecRestoreArrayRead(vout,xsr,ierr)
      !
      if (present(V_left)) then
        !save the left eigenvectors
@@ -423,10 +475,10 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
        call VecScatterBegin(vs,xr_left,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
        call VecScatterEnd(vs,xr_left,vout,INSERT_VALUES,SCATTER_FORWARD,ierr)
        !
-       call VecGetArrayRead(vout,xsr_left,ierr)
+       call YAMBO_VecGetArrayRead(vout,xsr_left,ierr)
        V_left(:, i_eig+1) = cmplx(xsr_left,kind=SP)
        !if (BSS_slepc_double_grp) V_left(BS_K_dim(1)+1:,i_eig+1) =cI*V_left(BS_K_dim(1)+1:,i_eig+1)
-       call VecRestoreArrayRead(vout,xsr_left,ierr)
+       call YAMBO_VecRestoreArrayRead(vout,xsr_left,ierr)
      endif
    endif
    !

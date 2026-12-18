@@ -82,11 +82,22 @@ subroutine fft_3d_cuda(c_d,n,fft_sign,cufft_plan)
 ! !DEV_ACC wait(acc_async_noval)
 !#endif
  !
+#if defined _OPENMP_GPU
+ ! cufft and the OpenMP target regions do not share the same CUDA stream
+ istat = gpu_devsync()
+#endif
+ !
  !DEV_ACC_DEBUG data present(c_d)
  !DEV_ACC host_data use_device(c_d)
+ !DEV_OMPGPU target data use_device_addr(c_d)
  istat = cufftExecZ2Z( cufft_plan, c_d, c_d, i_sign )
+ !DEV_OMPGPU end target data
  !DEV_ACC end host_data
  !DEV_ACC_DEBUG end data
+ !
+#if defined _OPENMP_GPU
+ istat = gpu_devsync()
+#endif
  !
 !#ifdef _OPENACC
 ! !DEV_ACC wait(acc_async_noval)

@@ -87,7 +87,7 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
  if(n_spinor==1) then
    !DEV_ACC parallel loop async
    !DEV_CUF kernel do(1) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:rhotwr1_p,WF_symm1_p,WF_symm2_p)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:rhotwr1_p,WF_symm1_p,WF_symm2_p)
    !DEV_OMPGPU teams loop
    do ifft=1,fft_size
      rhotwr1_p(ifft)=conjg(WF_symm1_p(ifft,1))*WF_symm2_p(ifft,1)
@@ -100,7 +100,7 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
      do j_spinor=1,n_spinor
        !DEV_ACC parallel loop async private(irhotw)
        !DEV_CUF kernel do(1) <<<*,*>>>
-       !DEV_OMPGPU target map(present,alloc:rhotwr1_p,WF_symm1_p,WF_symm2_p)
+       !DEV_OMPGPU target map(DEV_PALLOC_M:rhotwr1_p,WF_symm1_p,WF_symm2_p)
        !DEV_OMPGPU teams loop private(irhotw)
        do ifft=1,fft_size
          irhotw=ifft+(i_spinor-1)*fft_size_loc+(j_spinor-1)*n_spinor_loc*fft_size_loc
@@ -126,7 +126,7 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
  if( n_spin==1 ) then
    !DEV_ACC parallel loop async
    !DEV_CUF kernel do(1) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
    !DEV_OMPGPU teams loop
    do ifft=1,fft_size
      rhotwr2_p(ifft)=DEV_VAR(F_xc_mat)(ifft,1,1,1,1)*WF_symm1_p(ifft,1)*conjg(WF_symm2_p(ifft,1))
@@ -149,7 +149,7 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
    !
    !DEV_ACC parallel loop async
    !DEV_CUF kernel do(1) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
    !DEV_OMPGPU teams loop
    do ifft=1,fft_size
      rhotwr2_p(ifft)=DEV_VAR(F_xc_mat)(ifft,is_yambo,os_yambo,isp_yambo,osp_yambo)* &
@@ -166,7 +166,7 @@ function TDDFT_ALDA_eh_space_R_kernel(is,os,isp,osp,tddft_wf,mode) result(H_x)
        !
        !DEV_ACC parallel loop async private(irhotw,rhotwr_tmp)
        !DEV_CUF kernel do(1) <<<*,*>>>
-       !DEV_OMPGPU target map(present,alloc:rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
+       !DEV_OMPGPU target map(DEV_PALLOC_M:rhotwr2_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
        !DEV_OMPGPU teams loop private(irhotw,rhotwr_tmp,ip_spinor,jp_spinor)
        do ifft=1,fft_size
          irhotw=ifft+(i_spinor-1)*fft_size_loc+(j_spinor-1)*n_spinor_loc*fft_size_loc

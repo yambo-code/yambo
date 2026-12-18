@@ -143,7 +143,7 @@ void options_control(struct options_struct options[],int *i_opt)
  options[*i_opt].serial_var=1;
  options[*i_opt].section=desc;
 #endif
-#if defined _OPENMP
+#if defined _OPENMP || defined _OPENMP_GPU
  *i_opt=*i_opt+1;
  options[*i_opt].short_desc="Switch off OPENMP support";
  options[*i_opt].long_opt="noopenmp";

@@ -276,10 +276,36 @@ if test x"$enable_openmp5" != "xno" ; then
    def_gpu="-D_GPU -D_OPENMP_GPU"
    GPU_FLAGS="-fopenmp"
    DEVXLIB_FLAGS="--enable-openmp5"
+   #
+   # NVIDIA GPUs (default, unless ROCm or MKL-GPU libs are given;
+   # with_cuda_cc cannot be used as a switch since it has a default value)
+   #
+   if test x"$LIBROCM_LIBS" = "x" -a x"$MKLGPU_LIBS" = "x" ; then
+     DEVXLIB_FLAGS+=" --enable-cublas --with-cuda-cc=${with_cuda_cc}"
+     if test "x$with_cuda_runtime" != "xnone" ; then
+       DEVXLIB_FLAGS+=" --with-cuda-runtime=${with_cuda_runtime}"
+     fi
+     def_gpu="$def_gpu -D_CUDA"
+     #
+     case "${FCVERSION}" in
+      *nvfortran*)
+        # -fopenmp alone does not offload with nvfortran
+        GPU_FLAGS="-mp=gpu -gpu=cc${with_cuda_cc}"
+        if test "x$with_cuda_runtime" != "xnone" ; then
+          GPU_FLAGS+=" -gpu=cuda${with_cuda_runtime}"
+        fi
+        if test x"$use_int_cuda_libs" = "xyes" ; then
+          GPU_FLAGS+=" -cudalib=${with_cuda_int_libs}"
+        fi
+        ;;
+     esac
+   fi
+   #
    if test x"$LIBROCM_LIBS" != "x" ; then
      DEVXLIB_FLAGS+=" --enable-rocblas --with-rocm-libs=$LIBROCM_LIBS";
      def_gpu="$def_gpu -D_HIP"
    fi
+   #
    if test x"$MKLGPU_LIBS" != "x" ; then
      DEVXLIB_FLAGS+=" --enable-mkl-gpu" ;
      def_gpu="$def_gpu -D_MKLGPU"

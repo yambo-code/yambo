@@ -558,7 +558,7 @@ subroutine QP_mpa(X,Xk,E,k,q,qp,Xw,GW_iter)
          !DEV_ACC parallel loop collapse(3) private(i_np,ig1,ig2,bose_PPA_E,ctmp,cmplx_phase,prefac,poles,fract_sum,m_idx) &
          !DEV_ACC               reduction(+:dp_dummy_r,dp_dummy_i) async
          !DEV_CUF kernel do(3)
-         !DEV_OMPGPU target map(present,alloc:MPA_E_par_p,MPA_R_par_p,isc_rhotw_p,iscp_rhotw_p) &
+         !DEV_OMPGPU target map(DEV_PALLOC_M:MPA_E_par_p,MPA_R_par_p,isc_rhotw_p,iscp_rhotw_p) &
          !DEV_OMPGPU &      map(tofrom:dp_dummy_r,dp_dummy_i)
          !DEV_OMPGPU teams loop collapse(3) private(i_np,ig1,ig2,bose_PPA_E,ctmp,cmplx_phase,prefac,poles,fract_sum,m_idx) &
          !DEV_OMPGPU &        reduction(+:dp_dummy_r,dp_dummy_i)

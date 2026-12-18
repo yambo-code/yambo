@@ -28,6 +28,9 @@ module gpu_m
 #elif defined _OPENMP_GPU && defined _MKLGPU
   use omp_lib
   use mkl_dfti_omp_offload
+#elif defined _OPENMP_GPU && defined _CUDA
+  use omp_lib
+  use cufft_m
 #endif
   use parallel_m,   ONLY:myid,host_name,PAR_COM_HOST
   use iso_c_binding
@@ -202,6 +205,17 @@ contains
     ierr = hipDeviceSynchronize()
     if (ierr/=0) call error("[GPU] cannot device-sync")
 #endif
+#if defined _CUDA && defined _OPENMP_GPU
+    ! OpenMP and the CUDA libs (cufft, cublas, cusolver) need to use the same device
+    ndev = omp_get_num_devices()
+    if (ndev==0) call error("[GPU] cannot get DeviceCount")
+    device_id = mod(myid_host_loc, ndev)
+    call omp_set_default_device(device_id)
+    ierr = cudaSetDevice(device_id)
+    if (ierr/=0) call error("[GPU] cannot set device")
+    ierr = cudaDeviceSynchronize()
+    if (ierr/=0) call error("[GPU] cannot device-sync")
+#endif
 #if defined _MKLGPU && defined _OPENMP_GPU
     ndev = omp_get_num_devices()
     if (ndev==0) call error("[GPU] cannot get DeviceCount")
@@ -280,6 +294,20 @@ contains
     async_d2h=1002
     async_d=10
     !
+#  elif defined _OPENMP_GPU
+    !
+    ! devxlib ignores async ids with OpenMP, 0 is the CUDA default stream
+    !
+    stream_default=0
+    stream_h2d=0
+    stream_d2h=0
+    stream_d=0
+    !
+    async_default=0
+    async_h2d=0
+    async_d2h=0
+    async_d=0
+    !
 #  endif
 #endif
 !
@@ -304,7 +332,7 @@ contains
   !
   subroutine gpu_linalg_setup()
     implicit none
-#if defined _CUDAF || defined  _OPENACC
+#if defined _CUDAF || defined  _OPENACC || (defined _OPENMP_GPU && defined _CUDA)
     integer :: istat
     !
     ! This has already been initialized by gpu_setup
@@ -322,7 +350,7 @@ contains
     implicit none
     integer :: ierr
     ierr = 0
-#if ( defined _CUDAF || defined  _OPENACC ) && defined _CUDA
+#if ( defined _CUDAF || defined  _OPENACC || defined _OPENMP_GPU ) && defined _CUDA
     ierr = CudaDeviceSynchronize()
     ierr = CudaGetLastError()
 #endif
@@ -337,7 +365,7 @@ contains
     implicit none
     integer :: ierr
     ierr = 0
-#if ( defined _CUDAF || defined  _OPENACC ) && defined _CUDA
+#if ( defined _CUDAF || defined  _OPENACC || defined _OPENMP_GPU ) && defined _CUDA
     ierr = CudaDeviceSynchronize()
 #endif
 #if defined _OPENMP_GPU && defined _HIP
@@ -360,7 +388,7 @@ contains
 #if defined _OPENMP_GPU && defined _HIP
     ierr = hipGetDevice(i_dev)
 #endif
-#if defined _OPENMP_GPU && defined _MKLGPU
+#if defined _OPENMP_GPU && ( defined _MKLGPU || defined _CUDA )
     i_dev = omp_get_default_device()
 #endif
     return

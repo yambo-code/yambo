@@ -264,7 +264,7 @@ subroutine X_redux(iq,what,X_par,Xw,X)
         !DEV_ACC_DEBUG data present(Xo_p,bare_qpg)
         !DEV_ACC parallel loop collapse(2) async
         !DEV_CUF kernel do(2)
-        !DEV_OMPGPU target map(present,alloc:Xo_p,bare_qpg)
+        !DEV_OMPGPU target map(DEV_PALLOC_M:Xo_p,bare_qpg)
         !DEV_OMPGPU teams loop collapse(2)
         do ig2=Xo_cols(1),Xo_cols(2)
           do ig1=Xo_rows(1),Xo_rows(2)
@@ -390,7 +390,7 @@ end subroutine
        !DEV_ACC_DEBUG data present(KERNEL_p,Xo_p,bare_qpg)
        !DEV_ACC parallel loop collapse(2) async
        !DEV_CUF kernel do(2) <<<*,*>>>
-       !DEV_OMPGPU target map(present,alloc:KERNEL_p,Xo_p,bare_qpg)
+       !DEV_OMPGPU target map(DEV_PALLOC_M:KERNEL_p,Xo_p,bare_qpg)
        !DEV_OMPGPU teams loop collapse(2)
        do ig2=Xo_cols(1),Xo_cols(2)
          do ig1=Xo_rows(1),Xo_rows(2)

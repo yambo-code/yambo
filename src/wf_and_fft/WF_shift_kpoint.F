@@ -63,7 +63,7 @@ subroutine WF_shift_kpoint(b_to_shift,nb_to_shift,ikbz,wf_shift,Xk,WF_k_in,WF_k_
      !DEV_ACC_DEBUG data present(WF_tmp,G_m_G,WF_k_out)
      !DEV_ACC parallel loop collapse(3) private(i_b,i_spinor,ig,igp) async
      !DEV_CUF kernel do(3) <<<*,*>>>
-     !DEV_OMPGPU target map(present,alloc:WF_tmp,G_m_G,WF_k_out)
+     !DEV_OMPGPU target map(DEV_PALLOC_M:WF_tmp,G_m_G,WF_k_out)
      !DEV_OMPGPU teams loop collapse(3)
      !DEV_OMP parallel do default(shared), private(i_b,i_spinor,ig,igp),collapse(3)
      !

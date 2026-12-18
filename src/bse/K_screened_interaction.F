@@ -41,7 +41,7 @@ subroutine K_screened_interaction(X,Xw,q,io_X_err)
  complex(SP):: ctmp(1)
  integer    :: nibz
  !
- integer    :: BS_W_size2,i_g2,i_g3,i_g2_mat,i_g3_mat,iq_W,NQ
+ integer    :: BS_W_size2,i_g2,i_g3,i_g2_mat,i_g3_mat,iq_W,NQ,X_ng
  logical    :: W_is_em1s,W_is_pp,W_is_unscreened,l_RIM_W_g
  !
  real(SP), allocatable DEV_ATTR :: RIM_vpW(:,:)
@@ -117,6 +117,7 @@ subroutine K_screened_interaction(X,Xw,q,io_X_err)
  gamp_p => DEV_VAR(isc%gamp)
  X_mat_p => DEV_VAR(X_mat)
  nibz=q%nibz
+ X_ng=X%ng      ! local copy, not to map the whole X type on the device
  !
  if (.not.W_is_unscreened) then
    call io_control(ACTION=OP_RD,COM=NONE,SEC=(/1/),ID=XID)
@@ -152,12 +153,15 @@ subroutine K_screened_interaction(X,Xw,q,io_X_err)
        !DEV_ACC_DEBUG data present(RIM_vpW,DEV_VAR(RIM_W),gamp_p)
        !DEV_ACC parallel loop collapse(2) async
        !DEV_CUF kernel do(2) <<<*,*>>>
+       !DEV_OMPGPU target map(DEV_PALLOC_M:RIM_vpW,DEV_VAR(RIM_W),gamp_p)
+       !DEV_OMPGPU teams loop collapse(2)
        do i_g3=1,RIM_W_ng
          do i_g2=1,RIM_W_ng
            RIM_vpW(i_g2,i_g3)= real(DEV_VAR(RIM_W)(1,iq_W,i_g2,i_g3),SP)
            if(i_g2==i_g3) RIM_vpW(i_g2,i_g2)=RIM_vpW(i_g2,i_g2)+2._SP*gamp_p(i_g2,i_g2)
          enddo
        enddo
+       !DEV_OMPGPU end target
        !DEV_ACC_DEBUG end data
        !
      end if
@@ -167,10 +171,13 @@ subroutine K_screened_interaction(X,Xw,q,io_X_err)
        !DEV_ACC_DEBUG data present(BS_W,X_mat_p,gamp_p)
        !DEV_ACC parallel loop private(i_g2,i_g2_mat) async
        !DEV_CUF kernel do(1) <<<*,*>>>
+       !DEV_OMPGPU target map(DEV_PALLOC_M:BS_W,X_mat_p,gamp_p)
+       !DEV_OMPGPU teams loop private(i_g2,i_g2_mat)
        do i_g2=1, BS_n_g_W
-         i_g2_mat=min(i_g2,X%ng)
+         i_g2_mat=min(i_g2,X_ng)
          BS_W(i_g2,1,iq_W)=real(X_mat_p(i_g2_mat,i_g2_mat,1),SP)*gamp_p(i_g2,1)
        enddo
+       !DEV_OMPGPU end target
        !DEV_ACC_DEBUG end data
        !
      else if (.not.BS_W_is_diagonal) then
@@ -178,10 +185,12 @@ subroutine K_screened_interaction(X,Xw,q,io_X_err)
        !DEV_ACC_DEBUG data present(BS_W,RIM_vpW,X_mat_p,gamp_p)
        !DEV_ACC parallel loop private(i_g3,i_g3_mat,i_g2,i_g2_mat,l_RIM_W_g) async
        !DEV_CUF kernel do(1) <<<*,*>>>
+       !DEV_OMPGPU target map(DEV_PALLOC_M:BS_W,RIM_vpW,X_mat_p,gamp_p)
+       !DEV_OMPGPU teams loop private(i_g3,i_g3_mat,i_g2,i_g2_mat,l_RIM_W_g)
        do i_g3=1,BS_n_g_W
-         i_g3_mat=min(i_g3,X%ng)
+         i_g3_mat=min(i_g3,X_ng)
          do i_g2=1,BS_n_g_W
-           i_g2_mat=min(i_g2,X%ng)
+           i_g2_mat=min(i_g2,X_ng)
            !
            !RIM_W support
            l_RIM_W_g=(l_rim_w.and.i_g2<=RIM_W_ng.and.i_g3<=RIM_W_ng)
@@ -204,6 +213,7 @@ subroutine K_screened_interaction(X,Xw,q,io_X_err)
            endif
          enddo
        enddo
+       !DEV_OMPGPU end target
        !DEV_ACC_DEBUG end data
        !
      endif

@@ -48,6 +48,7 @@ subroutine SERIAL_lin_system_gpu(n,nrhs,A_d,B_d)
 #if defined _CUDA
  !DEV_ACC_DEBUG data present(A_d)
  !DEV_ACC host_data use_device(A_d)
+ !DEV_OMPGPU target data use_device_addr(A_d)
  !
 #  if defined _DOUBLE
  i_fail = cusolverDnZgetrf_bufferSize(cusolv_h,n,n,A_d,n,lwork)
@@ -56,6 +57,7 @@ subroutine SERIAL_lin_system_gpu(n,nrhs,A_d,B_d)
 #  endif
  if(i_fail/=CUSOLVER_STATUS_SUCCESS) call LINEAR_ALGEBRA_error(subname,'cusolverDnZgetrf_bufferSize failed')
  !
+ !DEV_OMPGPU end target data
  !DEV_ACC end host_data
  !DEV_ACC_DEBUG end data
 #endif
@@ -65,6 +67,7 @@ subroutine SERIAL_lin_system_gpu(n,nrhs,A_d,B_d)
 #if defined _CUDA
  !DEV_ACC_DEBUG data present(A_d,B_d,v_cmplx,v_int,vp_int)
  !DEV_ACC host_data use_device(A_d,B_d,v_cmplx,v_int,vp_int)
+ !DEV_OMPGPU target data use_device_addr(A_d,B_d,v_cmplx,v_int,vp_int)
  !
 #  if defined _DOUBLE
  i_fail = cusolverDnZgetrf(cusolv_h,n,n,A_d,n,v_cmplx,v_int,vp_int(1))
@@ -80,8 +83,14 @@ subroutine SERIAL_lin_system_gpu(n,nrhs,A_d,B_d)
 #  endif
  if(i_fail/=CUSOLVER_STATUS_SUCCESS) call LINEAR_ALGEBRA_error(subname,'cusolverDnZgetrs failed')
  !
+ !DEV_OMPGPU end target data
  !DEV_ACC end host_data
  !DEV_ACC_DEBUG end data
+ !
+#  if defined _OPENMP_GPU
+ ! cusolver is asynchronous wrt the host and the OpenMP target regions
+ i_fail = gpu_devsync()
+#  endif
 #endif
  !
  YAMBO_FREE_GPU(v_int)

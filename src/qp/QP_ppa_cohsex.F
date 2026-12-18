@@ -517,7 +517,7 @@ subroutine QP_ppa_cohsex(X,Xk,E,k,q,qp,Xw,GW_iter)
              !DEV_ACC_DEBUG data present(G_m_G,isc_rhotw_p,eet_factor)
              !DEV_ACC parallel loop collapse(2) async
              !DEV_CUF kernel do(2)
-             !DEV_OMPGPU target map(present,alloc:G_m_G,isc_rhotw_p,eet_factor)
+             !DEV_OMPGPU target map(DEV_PALLOC_M:G_m_G,isc_rhotw_p,eet_factor)
              !DEV_OMPGPU teams loop collapse(2)
              !DEV_OMP parallel do default(shared), private(ig1,ig2), collapse(2)
              do ig2=X_cols1,X_cols2
@@ -533,7 +533,7 @@ subroutine QP_ppa_cohsex(X,Xk,E,k,q,qp,Xw,GW_iter)
              !DEV_ACC_DEBUG data present(G_m_G,isc_rhotw_p,eet_factor)
              !DEV_ACC parallel loop collapse(2) async
              !DEV_CUF kernel do(2)
-             !DEV_OMPGPU target map(present,alloc:G_m_G,isc_rhotw_p,eet_factor)
+             !DEV_OMPGPU target map(DEV_PALLOC_M:G_m_G,isc_rhotw_p,eet_factor)
              !DEV_OMPGPU teams loop collapse(2)
              !DEV_OMP parallel do default(shared), private(ig1,ig2), collapse(2)
              do ig2=X_cols1,X_cols2
@@ -558,9 +558,9 @@ subroutine QP_ppa_cohsex(X,Xk,E,k,q,qp,Xw,GW_iter)
            !DEV_ACC_DEBUG data present(G_m_G,isc_rhotw_p,X_blc_p)
            !DEV_ACC parallel loop collapse(2) private(ctmp) reduction(+:dp_dummy_r,dp_dummy_i) async
            !DEV_CUF kernel do(2)
-           !DEV_OMPGPU target map(present,alloc:G_m_G,isc_rhotw_p) &
+           !DEV_OMPGPU target map(DEV_PALLOC_M:G_m_G,isc_rhotw_p,X_blc_p) &
            !DEV_OMPGPU &      map(tofrom:dp_dummy_r,dp_dummy_i)
-           !DEV_OMPGPU teams loop collapse(2) reduction(+:dp_dummy)
+           !DEV_OMPGPU teams loop collapse(2) reduction(+:dp_dummy_r,dp_dummy_i)
            !DEV_OMP parallel do default(shared), private(ig1,ig2,ctmp), &
            !DEV_OMP &           reduction(+:dp_dummy), collapse(2)
            !
@@ -585,7 +585,7 @@ subroutine QP_ppa_cohsex(X,Xk,E,k,q,qp,Xw,GW_iter)
            !DEV_ACC_DEBUG data present(G_m_G,isc_rhotw_p,X_blc_p)
            !DEV_ACC parallel loop collapse(2) private(ctmp) reduction(+:dp_dummy_r,dp_dummy_i) async
            !DEV_CUF kernel do(2)
-           !DEV_OMPGPU target map(present,alloc:G_m_G,isc_rhotw_p) &
+           !DEV_OMPGPU target map(DEV_PALLOC_M:G_m_G,isc_rhotw_p,X_blc_p) &
            !DEV_OMPGPU &      map(tofrom:dp_dummy_r,dp_dummy_i)
            !DEV_OMPGPU teams loop collapse(2) reduction(+:dp_dummy_r,dp_dummy_i)
            !DEV_OMP parallel do default(shared), private(ig1,ig2,ctmp), &
@@ -675,7 +675,7 @@ subroutine QP_ppa_cohsex(X,Xk,E,k,q,qp,Xw,GW_iter)
            !DEV_ACC_DEBUG data present(eet_factor,isc_rhotw_p,conjg_iscp_rhotw)
            !DEV_ACC parallel loop collapse(2) async
            !DEV_CUF kernel do(2)
-           !DEV_OMPGPU target map(present,alloc:eet_factor,isc_rhotw_p,conjg_iscp_rhotw)
+           !DEV_OMPGPU target map(DEV_PALLOC_M:eet_factor,isc_rhotw_p,conjg_iscp_rhotw)
            !DEV_OMPGPU teams loop collapse(2)
            !DEV_OMP parallel do default(shared), private(ig1,ig2), collapse(2)
            !
@@ -711,7 +711,7 @@ subroutine QP_ppa_cohsex(X,Xk,E,k,q,qp,Xw,GW_iter)
            !DEV_ACC parallel  loop collapse(2) private(ig1,ig2,PPA_E,PPA_R,bose_PPA_E,ctmp,l_rim_w_g) &
            !DEV_ACC           reduction(+:dp_dummy_r,dp_dummy_i) async
            !DEV_CUF kernel    do(2)
-           !DEV_OMPGPU target map(present,alloc:X_blc_p,RIM_W,isc_gamp_p,conjg_iscp_rhotw,isc_rhotw_p,iscp_rhotw_p) &
+           !DEV_OMPGPU target map(DEV_PALLOC_M:X_blc_p,RIM_W,isc_gamp_p,conjg_iscp_rhotw,isc_rhotw_p,iscp_rhotw_p) &
            !DEV_OMPGPU &      map(tofrom:dp_dummy_r,dp_dummy_i)
            !DEV_OMPGPU teams  loop collapse(2) private(PPA_E,PPA_R,l_rim_w_g,bose_PPA_E,ctmp) &
            !DEV_OMPGPU &           reduction(+:dp_dummy_r,dp_dummy_i)
@@ -812,7 +812,7 @@ subroutine QP_ppa_cohsex(X,Xk,E,k,q,qp,Xw,GW_iter)
          !DEV_ACC parallel  loop collapse(2) private(PPA_E,PPA_R,eet_energy,lW,QP_ppa_EET,ctmp) &
          !DEV_ACC                reduction(+:dp_dummy_r,dp_dummy_i) async
          !DEV_CUF kernel do(2)
-         !DEV_OMPGPU target map(present,alloc:X_blc_p,isc_gamp_p,eet_factor) &
+         !DEV_OMPGPU target map(DEV_PALLOC_M:X_blc_p,isc_gamp_p,eet_factor) &
          !DEV_OMPGPU &      map(tofrom:dp_dummy_r,dp_dummy_i)
          !DEV_OMPGPU teams  loop collapse(2) private(PPA_E,PPA_R,eet_energy,lW,QP_ppa_EET,ctmp) &
          !DEV_OMPGPU &           reduction(+:dp_dummy_r,dp_dummy_i)

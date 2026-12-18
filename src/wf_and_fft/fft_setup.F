@@ -113,7 +113,7 @@ subroutine fft_setup(iG_max,iGo_max,ONLY_SIZE)
    !DEV_ACC_DEBUG data present(g_vec_rot,fft_g_table)
    !DEV_ACC parallel loop collapse(2) private(i1,i2,iv_1,iv_2,iv_3,temp_1,temp_2,temp_3) async
    !DEV_CUF kernel do(2)
-   !DEV_OMPGPU target map(present,alloc:g_vec_rot,fft_g_table)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:g_vec_rot,fft_g_table)
    !DEV_OMPGPU teams loop collapse(2) private(i1,i2,iv_1,iv_2,iv_3,temp_1,temp_2,temp_3)
    !!!!!!! &          reduction(max:ln_1,ln_2,ln_3)
    do i1=1,i1_max

@@ -48,7 +48,7 @@ function K_exchange_kernel_resonant(iq, BS_n_g_exch, BS_T_grp_ip, i_Tp, BS_T_grp
   !DEV_ACC_DEBUG data present(BS_T_grp_ip_O_x_p,BS_T_grp_ik_O_x_p,bare_qpg)
   !DEV_ACC parallel loop private(ig,H_x) reduction(+:H_x_r,H_x_i) async
   !DEV_CUF kernel do(1) <<<*,*>>>
-  !DEV_OMPGPU target map(present,alloc:BS_T_grp_ip_O_x_p,BS_T_grp_ik_O_x_p,bare_qpg)
+  !DEV_OMPGPU target map(DEV_PALLOC_M:BS_T_grp_ip_O_x_p,BS_T_grp_ik_O_x_p,bare_qpg)
   !DEV_OMPGPU teams loop private(ig,H_x) reduction(+:H_x_r,H_x_i)
   do ig = 1, BS_n_g_exch
     H_x=conjg(BS_T_grp_ip_O_x_p(ig,i_Tp))*BS_T_grp_ik_O_x_p(ig,i_Tk)/DEV_VAR(bare_qpg)(iq,ig)**2
@@ -113,7 +113,7 @@ function K_exchange_kernel_coupling(iq, BS_n_g_exch, BS_T_grp_ip, i_Tp, BS_T_grp
   !DEV_ACC_DEBUG data present(BS_T_grp_ip_O_x_p,BS_T_grp_ik_O_x_p,minus_G,bare_qpg)
   !DEV_ACC parallel loop private(ig,H_x) reduction(+:H_x_r,H_x_i) async
   !DEV_CUF kernel do(1) <<<*,*>>>
-  !DEV_OMPGPU target map(present,alloc:BS_T_grp_ip_O_x_p,BS_T_grp_ik_O_x_p,minus_G,bare_qpg)
+  !DEV_OMPGPU target map(DEV_PALLOC_M:BS_T_grp_ip_O_x_p,BS_T_grp_ik_O_x_p,minus_G,bare_qpg)
   !DEV_OMPGPU teams loop private(H_x) reduction(+:H_x_r,H_x_i)
   do ig = 1, BS_n_g_exch
     H_x = BS_T_grp_ip_O_x_p( DEV_VAR(minus_G)(ig),i_Tp) *BS_T_grp_ik_O_x_p(ig,i_Tk)/DEV_VAR(bare_qpg)(iq,ig)**2

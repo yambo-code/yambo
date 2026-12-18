@@ -371,7 +371,7 @@ subroutine X_irredux(iq,what,X_par,Xen,Xk,Xw,X,Dip)
      !
      !DEV_ACC parallel loop collapse(2) async
      !DEV_CUF kernel do(2) <<<*,*>>>
-     !DEV_OMPGPU target map(present,alloc:X_par_p,Xo_res)
+     !DEV_OMPGPU target map(DEV_PALLOC_M:X_par_p,Xo_res)
      !DEV_OMPGPU teams loop collapse(2)
      do ig2=X_cols1,X_cols2
      do ig1=X_rows1,X_rows2

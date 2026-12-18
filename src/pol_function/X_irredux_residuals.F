@@ -352,7 +352,7 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
 #ifdef _GPU
     !DEV_ACC parallel loop async
     !DEV_CUF kernel do <<<*,*>>>
-    !DEV_OMPGPU target map(present,alloc:rhotw_mp_R,rhotw_mp_C)
+    !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_mp_R,rhotw_mp_C)
     !DEV_OMPGPU teams loop
     do i_bg = 1, nt
       rhotw_mp_R(1,i_bg) = rhotw_mp_R(1,i_bg) / sqrt(real(drude_n_states,SP))

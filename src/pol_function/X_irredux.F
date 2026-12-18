@@ -410,7 +410,7 @@ subroutine X_irredux(iq,what,X_par,Xen,Xk,Xw,X,Dip)
    !
    !DEV_ACC parallel loop collapse(2) async
    !DEV_CUF kernel do(2) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:rhotw_buff_R,rhotw_mp_R)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_buff_R,rhotw_mp_R)
    !DEV_OMPGPU teams loop collapse(2)
    do iv = 1, nt
      do ig1=X_rows1,X_rows2
@@ -421,7 +421,7 @@ subroutine X_irredux(iq,what,X_par,Xen,Xk,Xw,X,Dip)
    !
    !DEV_ACC parallel loop collapse(2) async
    !DEV_CUF kernel do(2) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:rhotw_buff_C,rhotw_mp_C)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_buff_C,rhotw_mp_C)
    !DEV_OMPGPU teams loop collapse(2)
    do iv = 1, nt
      do ig1=X_cols1,X_cols2
@@ -432,7 +432,7 @@ subroutine X_irredux(iq,what,X_par,Xen,Xk,Xw,X,Dip)
    !
    !DEV_ACC parallel loop collapse(2) async
    !DEV_CUF kernel do(2) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:GreenF_buff,GreenF)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:GreenF_buff,GreenF)
    !DEV_OMPGPU teams loop collapse(2)
    do iw=1,Xw%n_freqs
      do iv = 1, nt
@@ -460,7 +460,7 @@ subroutine X_irredux(iq,what,X_par,Xen,Xk,Xw,X,Dip)
        !
        !DEV_ACC parallel loop collapse(2) async
        !DEV_CUF kernel do(2) <<<*,*>>>
-       !DEV_OMPGPU target map(present,alloc:rhotw_buff_R_GF,rhotw_buff_R,GreenF_buff)
+       !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_buff_R_GF,rhotw_buff_R,GreenF_buff)
        !DEV_OMPGPU teams loop collapse(2)
        do iv = 1, ibuff
          do ig1=X_cols1,X_cols2

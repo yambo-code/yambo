@@ -14,6 +14,7 @@
  X_half_mat_check.o
  X_irredux.o
  X_irredux_residuals.o
+ X_irredux_residuals_std.o
  X_mat_filling.o
  X_pre_setup.o
  X_redux.o

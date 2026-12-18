@@ -1,3 +1,4 @@
+ CHASE_set_options.o
  LINEAR_ALGEBRA_driver.o
  MATRIX_slepc.o
  PARALLEL_HERMITIAN_chase.o

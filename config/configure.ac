@@ -58,6 +58,8 @@ ACX_VERSION
 # ============================================================================
 # Current branch
 #
+ACX_BRANCH
+#
 # Checks for library functions.
 # ============================================================================
 AC_CHECK_HEADERS([malloc.h stdlib.h unistd.h string.h sys/time.h])

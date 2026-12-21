@@ -51,7 +51,10 @@ if test "$mpibuild" = "yes"; then
   #
   def_mpi="-D_MPI"
   ACX_GET_MPI_KIND()
-  MPI_PATH=`which $CC |sed "s/bin\/$CC//g"`
+  # MPI prefix = parent of the bin/ folder of $CC (works also when $CC is an absolute path)
+  MPI_PATH=`command -v $CC`
+  MPI_PATH=`dirname "$MPI_PATH"`
+  MPI_PATH=`dirname "$MPI_PATH"`
   if ! test -d "$MPI_PATH/include"; then
     MPI_PATH=`$CC -show | sed "s/.*-I//g"` ;
     MPI_PATH=`echo ${MPI_PATH} | sed "s/\/include.*//g"` ;

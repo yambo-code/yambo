@@ -88,6 +88,13 @@ subroutine PARALLEL_global_Self_Energy(E,Xk,q,ENVIRONMENT)
 &                                          COMM_A2A_1=PAR_COM_Q_A2A,&
 &                                          COMM_A2A_2=PAR_COM_RL_A2A,&
 &                                          COMM_A2A_3=PAR_COM_QP_A2A)
+   !
+   ! The evaluation of the collisions is not distributed over "g": the CPUs would be split in
+   ! groups doing the same work and writing the same database
+   !
+   if (l_eval_collisions.and.PAR_COM_RL_INDEX%n_CPU>1) &
+&    call error(' The "g" role in SE_CPU is not supported in the evaluation of the collisions')
+   !
  endif
  !
  ! COMMs setup

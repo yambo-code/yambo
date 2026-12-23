@@ -106,6 +106,9 @@ AC_ARG_WITH([cuda-runtime],
 AC_ARG_WITH([cuda-int-libs],
    [AS_HELP_STRING([--with-cuda-int-libs=VAL],[CUDA internal libraries () @<:@default=cuda,cufft,cublas,cusolver,cudart@:>@])],
    [],[with_cuda_int_libs=cufft,cublas,cusolver])
+if test x"$enable_cusolvermp" != "xno" ; then
+  with_cuda_int_libs+=",cusolvermp"
+fi
 #
 AC_ARG_ENABLE(nvtx,
         [AS_HELP_STRING([--enable-nvtx=<path>], [Enable NVTX support @<:@default=no@:>@])],[],[enable_nvtx="no"])
@@ -131,7 +134,6 @@ AC_ARG_WITH(mklgpu_libs, [AS_HELP_STRING([--with-mklgpu-libs=<libs>],
 
 use_int_cuda_libs="no"
 use_gpu_libs="no"
-enable_nvtx=no
 DEVXLIB_CUDALIBS=""
 DEVXLIBLIB_FLAGS=""
 GPU_LIBS=""
@@ -228,17 +230,6 @@ if test x"$enable_cuda_fortran" != "xno" ; then
    if test "x$have_cudafor" != "xyes"; then
       AC_MSG_ERROR([You do not have the cudafor module. Are you using a PGI/NVIDIA compiler?])
    fi
-   #
-   if ! test x"$enable_nvtx" = "xno" ; then
-     #
-     if test x"$enable_nvtx" = "xyes" ; then
-        def_gpu="$def_gpu -D_NVTX"
-        GPU_FLAGS="$GPU_FLAGS -lnvToolsExt"
-     elif ! test x"$enable_nvtx" = "x" ; then
-        def_gpu="$def_gpu -D_NVTX"
-        GPU_FLAGS="$GPU_FLAGS -L$enable_nvtx/lib64 -lnvToolsExt"
-     fi
-   fi
 fi
 #
 # Openacc
@@ -285,16 +276,60 @@ if test x"$enable_openmp5" != "xno" ; then
    def_gpu="-D_GPU -D_OPENMP_GPU"
    GPU_FLAGS="-fopenmp"
    DEVXLIB_FLAGS="--enable-openmp5"
+   #
+   # NVIDIA GPUs (default, unless ROCm or MKL-GPU libs are given;
+   # with_cuda_cc cannot be used as a switch since it has a default value)
+   #
+   if test x"$LIBROCM_LIBS" = "x" -a x"$MKLGPU_LIBS" = "x" ; then
+     DEVXLIB_FLAGS+=" --enable-cublas --with-cuda-cc=${with_cuda_cc}"
+     if test "x$with_cuda_runtime" != "xnone" ; then
+       DEVXLIB_FLAGS+=" --with-cuda-runtime=${with_cuda_runtime}"
+     fi
+     def_gpu="$def_gpu -D_CUDA"
+     #
+     case "${FCVERSION}" in
+      *nvfortran*)
+        # -fopenmp alone does not offload with nvfortran
+        GPU_FLAGS="-mp=gpu -gpu=cc${with_cuda_cc}"
+        if test "x$with_cuda_runtime" != "xnone" ; then
+          GPU_FLAGS+=" -gpu=cuda${with_cuda_runtime}"
+        fi
+        if test x"$use_int_cuda_libs" = "xyes" ; then
+          GPU_FLAGS+=" -cudalib=${with_cuda_int_libs}"
+        fi
+        ;;
+     esac
+   fi
+   #
    if test x"$LIBROCM_LIBS" != "x" ; then
      DEVXLIB_FLAGS+=" --enable-rocblas --with-rocm-libs=$LIBROCM_LIBS";
      def_gpu="$def_gpu -D_HIP"
    fi
+   #
    if test x"$MKLGPU_LIBS" != "x" ; then
      DEVXLIB_FLAGS+=" --enable-mkl-gpu" ;
      def_gpu="$def_gpu -D_MKLGPU"
      GPU_FLAGS="-qopenmp -fopenmp-targets=spir64"
    fi
    #
+fi
+#
+
+# NVTX
+if ! test x"$enable_nvtx" = "xno" ; then
+  #
+  if test x"$enable_nvtx" = "xyes" ; then
+     def_gpu="$def_gpu -D_NVTX"
+     GPU_FLAGS="$GPU_FLAGS -lnvToolsExt"
+  elif ! test x"$enable_nvtx" = "x" ; then
+     def_gpu="$def_gpu -D_NVTX"
+     GPU_FLAGS="$GPU_FLAGS -L$enable_nvtx/lib64 -lnvToolsExt"
+  fi
+fi
+
+# cuSOLVERMp
+if test x"$enable_cusolvermp" != "xno" ; then
+    def_gpu+=" -D_CUSOLVERMP "
 fi
 #
 AC_SUBST(with_cuda_cc)

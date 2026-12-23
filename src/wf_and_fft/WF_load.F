@@ -400,10 +400,10 @@ subroutine WF_load(WF,iG_in,iGo_max_in,bands_to_load,kpts_to_load,sp_pol_to_load
               npwk=wf_nc_k(ikibz)
               !
               !DEV_ACC_DEBUG data present(wf_igk,fft_g_table,wf_DP,wf_disk)
-              !DEV_ACC parallel loop
+              !DEV_ACC parallel loop private(ic,ig,igfft) async
               !DEV_CUF kernel do(1) <<<*,*>>>
-              !DEV_OMPGPU target map(present,alloc:wf_igk,fft_g_table,wf_DP,wf_disk)
-              !DEV_OMPGPU teams loop private(ig,igfft)
+              !DEV_OMPGPU target map(DEV_PALLOC_M:wf_igk,fft_g_table,wf_DP,wf_disk)
+              !DEV_OMPGPU teams loop private(ic,ig,igfft)
               do ic=1,npwk
                 !
                 ig=DEV_VAR(wf_igk)(ic,ikibz)
@@ -426,9 +426,9 @@ subroutine WF_load(WF,iG_in,iGo_max_in,bands_to_load,kpts_to_load,sp_pol_to_load
               WF_N = WF%N
               !
               !DEV_ACC_DEBUG data present(wfc_p,wf_DP)
-              !DEV_ACC parallel loop
+              !DEV_ACC parallel loop async
               !DEV_CUF kernel do(1)
-              !DEV_OMPGPU target map(present,alloc:wfc_p,wf_DP)
+              !DEV_OMPGPU target map(DEV_PALLOC_M:wfc_p,wf_DP)
               !DEV_OMPGPU teams loop
               do ic=1,wf_grid_size
                 wfc_p(ic,i_spinor,WF_N)=cmplx(DEV_VAR(wf_DP)(ic),kind=SP)*fft_norm

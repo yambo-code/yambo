@@ -86,6 +86,7 @@ module X_m
  real(SP),    allocatable :: X_Ein_poles(:)
  integer ,    allocatable :: X_poles_tab(:,:)
  integer ,    allocatable :: X_RLcomp_ig(:)
+ integer :: X_nbuffx = 0      ! transitions per Xo GEMM block (0 = auto, see X_irredux)
  integer :: X_ng = 0
  integer :: current_iq
  logical :: X_FILL_UP_matrix_only
@@ -95,6 +96,7 @@ module X_m
  logical :: l_write_disk_Xo=.false.
  logical :: l_X_terminator=.false.
  logical :: l_recalculate_X=.false.
+ logical :: X_WeightedBands=.false.
  character(schlen) :: X_terminator_Kind="none"
  !
  ! I/O DB

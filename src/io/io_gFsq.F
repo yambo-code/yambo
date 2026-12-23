@@ -25,7 +25,7 @@ integer function io_gFsq(ID)
  !
  !Work Space
  !
- integer                ::iq,ierr,iq_mem,ID_frag
+ integer                ::iq,iq_mem,ID_frag
  character(schlen)      ::db_name
  integer, external      ::variables_ELPH
  !
@@ -56,7 +56,7 @@ integer function io_gFsq(ID)
  ! Fragmentation
  !
  call io_fragment(ID,ID_frag,i_fragment=iq,ierr=io_gFsq)
- if (ierr<0.and.read_is_on(ID)) goto 1
+ if (io_gFsq<0.and.read_is_on(ID)) goto 1
  !
  ! When the DB is fragmented I allow a partial reading checking
  ! if the fragment exists or not.

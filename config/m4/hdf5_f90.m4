@@ -73,10 +73,11 @@ if test x"$enable_hdf5" = "xyes"; then
  #
  if ! test "$with_hdf5_libs" = "internal" ; then
   #
-  AC_MSG_CHECKING([for HDF5]) ;
-  if   test -d "$with_hdf5_libdir"    ; then AC_MSG_RESULT([in libdir $with_hdf5_libdir]) ;
-  elif test -d "$with_hdf5_path"    ;   then AC_MSG_RESULT([in path $with_hdf5_path]) ;
-  elif test x"$with_hdf5_libs" != "x" ; then AC_MSG_RESULT([using $with_hdf5_libs]) ;
+  # the result (yes/no) of this check is printed after the link test below
+  if   test -d "$with_hdf5_libdir"    ; then AC_MSG_CHECKING([for HDF5 in libdir $with_hdf5_libdir]) ;
+  elif test -d "$with_hdf5_path"    ;   then AC_MSG_CHECKING([for HDF5 in path $with_hdf5_path]) ;
+  elif test x"$with_hdf5_libs" != "x" ; then AC_MSG_CHECKING([for HDF5 using $with_hdf5_libs]) ;
+  else                                       AC_MSG_CHECKING([for HDF5]) ;
   fi
   #
   AC_LANG([Fortran])       
@@ -92,7 +93,7 @@ if test x"$enable_hdf5" = "xyes"; then
   #
   if test x"$with_hdf5_libs" != "x" ; then try_HDF5_LIBS="$with_hdf5_libs" ; fi
   #
-  if test -d "$try_hdf5_libdir" ; then try_HDF5_LIBS="-L$try_hdf5_libdir -lhdf5hl_fortran -lhdf5_fortran -lhdf5_hl -lhdf5" ; fi
+  if test -d "$try_hdf5_libdir" ; then try_HDF5_LIBS="-L$try_hdf5_libdir -lhdf5_hl_fortran -lhdf5_fortran -lhdf5_hl -lhdf5" ; fi
   #
   # Add zlib dependency if HDF5 libraries were set from library directory
   #

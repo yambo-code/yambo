@@ -88,7 +88,10 @@ integer function EPS_via_perturbative_inversion(n,m,n_loop,D,C,f,Lo)
    !
    if (abs(delta_f)/abs(fo)<abs(K_INV_EPS%treshold)) return
    !
-   if (abs(delta_f)>K_INV_EPS%max_treshold) exit
+   ! Divergence check, relative to the IP term as the convergence one
+   ! (fo=1 when an absolute treshold is requested)
+   !
+   if (abs(delta_f)/abs(fo)>K_INV_EPS%max_treshold) exit
    !
    R_x_D_nm1=R_x_D_n
    !

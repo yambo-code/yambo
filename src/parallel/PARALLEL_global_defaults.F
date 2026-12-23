@@ -7,7 +7,7 @@
 !
 subroutine PARALLEL_global_defaults(ENVIRONMENT)
  !
- use drivers,       ONLY:l_sc_run
+ use drivers,       ONLY:l_sc_run,l_eval_collisions
  use parallel_m,    ONLY:PARALLEL_n_structures_active,PARALLEL_CPU_used, &
 &                        ncpu,CPU_structure,i_PAR_structure,PARALLEL_ENV_uses_default,PARALLEL_CPU_role
  use parallel_int,  ONLY:PARALLEL_live_message
@@ -80,8 +80,9 @@ subroutine PARALLEL_global_defaults(ENVIRONMENT)
      CPU_structure(i_PAR_structure)%ROLE(2)="d"
      CPU_structure(i_PAR_structure)%CPU(2)=1
    case("Self_Energy") 
-      if (     l_sc_run) call GIMME_a_parallel_proposal(3,(/" b","qp"," q"/))
-      if (.not.l_sc_run) call GIMME_a_parallel_proposal(4,(/" b","qp"," g"," q"/))
+      ! The "g" role is not distributed in SC runs and in the evaluation of the collisions
+      if (     (l_sc_run.or.l_eval_collisions)) call GIMME_a_parallel_proposal(3,(/" b","qp"," q"/))
+      if (.not.(l_sc_run.or.l_eval_collisions)) call GIMME_a_parallel_proposal(4,(/" b","qp"," g"," q"/))
    case("Sigma_X") 
       call GIMME_a_parallel_proposal(3,(/" b","qp"," q"/))
    case("Response_T_space") 

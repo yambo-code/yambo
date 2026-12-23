@@ -333,11 +333,17 @@ subroutine COLLISIONS_HXC(X,Xk,E,k,q,Xw)
  if (l_compute_screening) then
    YAMBO_FREE(EM1s)
    call X_ALLOC_elemental('X')
-   call elemental_collision_free(isc_H)
-   call elemental_collision_free(iscp_H)
-   call elemental_collision_free(isc_XC)
-   call elemental_collision_free(iscp_XC)
  endif
+ !
+ ! Always free the elemental collisions: with OpenACC their components are
+ ! mapped on the device, and leaving them to the automatic deallocation of
+ ! the local variables leaves stale entries in the device present table
+ !
+ call elemental_collision_free(isc_H)
+ call elemental_collision_free(iscp_H)
+ call elemental_collision_free(isc_XC)
+ call elemental_collision_free(iscp_XC)
+ YAMBO_FREE(rhotw_tmp)
  !
  if (COLLISIONS_HXC_use_TDDFT) then
    YAMBO_FREE(tddft_wf%rhotwr1)

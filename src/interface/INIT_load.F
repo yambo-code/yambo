@@ -3,7 +3,7 @@
 !
 ! Copyright (C) 2006 The Yambo Team
 !
-! Authors (see AUTHORS file for details): AM
+! Authors (see AUTHORS file for details): AM XW
 !
 subroutine INIT_load(defs,en,q,k,X,Xw,Dip)
  !
@@ -16,9 +16,9 @@ subroutine INIT_load(defs,en,q,k,X,Xw,Dip)
  use it_m,          ONLY:initdefs,E_unit,G_unit,T_unit,Bfield_unit,MEM_unit,&
 &                        Time_unit,I_unit,Angle_unit,V_parallel,initmode,V_ph,&
 &                        V_RL,V_kpt,V_sc,V_qp,V_coul,V_io,V_general,V_resp,V_real_time,V_nl_optics
- use X_m,           ONLY:Chi_mode,X_t,q_plus_G_direction,Q_Shift_Order,&
+ use X_m,           ONLY:Chi_mode,X_t,q_plus_G_direction,Q_Shift_Order,X_WeightedBands,&
 &                        global_gauge,Chi_linalg_mode, &
-&                        X_terminator_Kind,X_terminator_E,X_DbGd_percentual
+&                        X_terminator_Kind,X_terminator_E,X_DbGd_percentual,X_nbuffx
  use DIPOLES,       ONLY:DIPOLE_t
  use com,           ONLY:grid_paths
  use stderr,        ONLY:slash
@@ -40,6 +40,10 @@ subroutine INIT_load(defs,en,q,k,X,Xw,Dip)
 #if defined _SLEPC && !defined _NL
  use BS_solvers,    ONLY:BSS_slepc_extraction,BSS_slepc_ncv,BSS_slepc_tol,BSS_slepc_maxit,&
  &                       BSS_slepc_precondition,BSS_slepc_approach,BSS_slepc_mpd,BSS_slepc_matrix_format
+#endif
+#if defined _CHASE
+ use linear_algebra, ONLY:CHASE_nex,CHASE_deg,CHASE_max_deg,CHASE_deg_extra,CHASE_max_iter,&
+&                         CHASE_lanczos_iter,CHASE_num_lanczos,CHASE_tol,CHASE_qr
 #endif
  use TDDFT,         ONLY:FXC_n_g_corr,FXC_per_memstps,FXC_LRC_alpha,FXC_LRC_beta, &
 &                        FXC_SVD_digits,FXC_PF_alpha,FXC_mode
@@ -223,6 +227,8 @@ subroutine INIT_load(defs,en,q,k,X,Xw,Dip)
 #endif
 #if defined _MPI 
  call it(defs,'NLogCPUs',     '[PARALLEL] Live-timing CPU`s (0 for all)',n_log_CPUs,verb_level=V_parallel)
+ call it('f',defs,'X_WeightedBands','[PARALLEL/X] Contiguous weighted conduction-band distribution',&
+&        verb_level=V_parallel)
 #endif
  !
  ! I/O
@@ -285,6 +291,7 @@ subroutine INIT_load(defs,en,q,k,X,Xw,Dip)
  call Xload(X(5),Xw(5))
  call it(defs,'XTermKind','[X] X terminator ("none","BG" Bruneval-Gonze)',X_terminator_Kind,verb_level=V_resp)
  call it(defs,'XTermEn',  '[X] X terminator energy (only for kind="BG")',X_terminator_E,E_unit,verb_level=V_resp)
+ call it(defs,'XoGemmBuff','[X] Transitions per Xo GEMM block (0=auto: 2000 CPU, 50000 GPU)',X_nbuffx,verb_level=V_resp)
  call it('f',defs,'DrClassic', '[X] Use a classical model for the drude term',verb_level=V_resp)
  call it('f',defs,'mpERdb',  '[Xm] Write to disk MPA poles and residues')
  call it('f',defs,'WriteXo', '[X] Write on the-fly the IP response function',verb_level=V_resp)
@@ -345,6 +352,21 @@ subroutine INIT_load(defs,en,q,k,X,Xw,Dip)
  call it(defs,'BSSSlepcTol',   '[SLEPC] Tolerance for the iterative solver',BSS_slepc_tol,verb_level=V_resp)
  call it(defs,'BSSSlepcMatrixFormat','[SLEPC] Matrix type (shell|explicit)',&
  &                                                BSS_slepc_matrix_format,verb_level=V_resp)
+#endif
+#if defined _CHASE
+ call it(defs,'BSSChaseNex',        '[CHASE] Extra search vectors (<0: min(100,nev))',CHASE_nex)
+ call it(defs,'BSSChaseTol',        '[CHASE] Residual tolerance (<=0: built-in default)',CHASE_tol)
+ call it(defs,'BSSChaseDeg',        '[CHASE] Initial Chebyshev degree (<0: built-in default)',CHASE_deg)
+ call it(defs,'BSSChaseMaxIter',    '[CHASE] Maximum subspace iterations (<0: ChASE default)',CHASE_max_iter)
+ call it(defs,'BSSChaseMaxDeg',     '[CHASE] Maximum Chebyshev degree (<0: ChASE default)',CHASE_max_deg,verb_level=V_resp)
+ call it(defs,'BSSChaseDegExtra',   '[CHASE] Extra degree added to the filter (<0: ChASE default)',&
+&                                                                          CHASE_deg_extra,verb_level=V_resp)
+ call it(defs,'BSSChaseLanczosIter','[CHASE] Lanczos steps for the spectral bounds (<0: ChASE default)',&
+&                                                                          CHASE_lanczos_iter,verb_level=V_resp)
+ call it(defs,'BSSChaseNumLanczos', '[CHASE] Lanczos runs for the spectral bounds (<0: ChASE default)',&
+&                                                                          CHASE_num_lanczos,verb_level=V_resp)
+ call it(defs,'BSSChaseQR',         '[CHASE] QR factorization (cholqr|householder, empty: cholqr)',&
+&                                                                          CHASE_qr,verb_level=V_resp)
 #endif
 #if !defined _SC
  call it('f',defs,'ALLGexx', '[BSS] Force the use use all RL vectors for the exchange part',verb_level=V_resp)

@@ -41,7 +41,7 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
  use IO_m,          ONLY:REP,OP_WR,RD,WR,WR_CL,OP_APP,io_BS_K,deliver_IO_error_message
  use TDDFT,         ONLY:FXC_K_diagonal,F_xc_gspace,FXC_n_g_corr,io_BS_Fxc, &
 &                        FXC_mode,tddft_wf_t,l_Fxc_from_Vxc
- use xc_functionals,ONLY:V_xc,F_xc,F_xc_mat,magn,XC_potential_driver
+ use xc_functionals,ONLY:V_xc,F_xc,F_xc_mat,F_xc_mat_d,magn,XC_potential_driver
  use global_XC,     ONLY:WF_xc_functional,WF_kind,WF_exx_fraction
  use wave_func,     ONLY:WF
  use openmp,        ONLY:OPENMP_update,master_thread
@@ -51,6 +51,8 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
  use MAGNONS,       ONLY:BSS_MAGN_free
  use PHOTOLUM,      ONLY:BSS_PL_free
  use parser_m,      ONLY:parser
+ use gpu_m,         ONLY:have_gpu
+ use devxlib,       ONLY:devxlib_memcpy_h2d
  !
 #include<dev_defs.h>
 #include<y_memory.h>
@@ -376,6 +378,10 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
    !
    call TDDFT_ALDA_lower_cutoff(FXC_mode)
    !
+#ifdef _GPU
+     YAMBO_ALLOC_GPU_SOURCE(DEV_VAR(F_xc_mat),F_xc_mat)
+#endif
+   !
    call WF_free(WF,keep_states_to_load=.true.)
    !
  endif
@@ -544,6 +550,11 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
        YAMBO_ALLOC(tddft_wf%WF_symm1,(fft_size,n_spinor))
        YAMBO_ALLOC(tddft_wf%WF_symm2,(fft_size,n_spinor))
        YAMBO_ALLOC(tddft_wf%rhotwr_DP,(fft_size))
+       if (have_gpu) then
+         YAMBO_ALLOC_GPU(DEV_VAR(tddft_wf%WF_symm1),(fft_size,n_spinor))
+         YAMBO_ALLOC_GPU(DEV_VAR(tddft_wf%WF_symm2),(fft_size,n_spinor))
+         YAMBO_ALLOC_GPU(DEV_VAR(tddft_wf%rhotwr_DP),(fft_size))
+       endif
      endif
      !
      if (.not.allocated( BS_T_grp(i_Tgrp_k)%O_tddft_L) ) then
@@ -556,6 +567,9 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
      endif
      !
      if (l_tddft_comp) then
+       YAMBO_FREE_GPU(DEV_VAR(tddft_wf%WF_symm1))
+       YAMBO_FREE_GPU(DEV_VAR(tddft_wf%WF_symm2))
+       YAMBO_FREE_GPU(DEV_VAR(tddft_wf%rhotwr_DP))
        YAMBO_FREE(tddft_wf%WF_symm1)
        YAMBO_FREE(tddft_wf%WF_symm2)
        YAMBO_FREE(tddft_wf%rhotwr_DP)
@@ -627,6 +641,12 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
      YAMBO_ALLOC(tddft_wf%WF_symm2,(fft_size,n_spinor))
      YAMBO_ALLOC(tddft_wf%rhotwr1,(fft_size*n_spinor*n_spinor))
      YAMBO_ALLOC(tddft_wf%rhotwr2,(fft_size*n_spinor*n_spinor))
+     if (have_gpu) then
+       YAMBO_ALLOC_GPU(DEV_VAR(tddft_wf%WF_symm1),(fft_size,n_spinor))
+       YAMBO_ALLOC_GPU(DEV_VAR(tddft_wf%WF_symm2),(fft_size,n_spinor))
+       YAMBO_ALLOC_GPU(DEV_VAR(tddft_wf%rhotwr1),(fft_size*n_spinor*n_spinor))
+       YAMBO_ALLOC_GPU(DEV_VAR(tddft_wf%rhotwr2),(fft_size*n_spinor*n_spinor))
+     endif
    endif
    !
    i_p_bz_last=0   ; i_k_bz_last=0
@@ -637,6 +657,11 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
    !            here for performance in the presence of GPUs)
    !
    if (iHxc==3) then
+#if defined _OPENACC || defined _OPENMP_GPU
+     YAMBO_ALLOC(O1,(BS_n_g_W))
+     YAMBO_ALLOC(O2,(BS_n_g_W))
+     YAMBO_ALLOC(O_times_W,(BS_n_g_W))
+#endif
      YAMBO_ALLOC_GPU(O1,(BS_n_g_W))
      YAMBO_ALLOC_GPU(O2,(BS_n_g_W))
      YAMBO_ALLOC_GPU(O_times_W,(BS_n_g_W))
@@ -882,6 +907,10 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
    if(iHxc==2) then
      !
      if (l_tddft_rsum) then
+       YAMBO_FREE_GPU(DEV_VAR(tddft_wf%rhotwr1))
+       YAMBO_FREE_GPU(DEV_VAR(tddft_wf%rhotwr2))
+       YAMBO_FREE_GPU(DEV_VAR(tddft_wf%WF_symm1))
+       YAMBO_FREE_GPU(DEV_VAR(tddft_wf%WF_symm2))
        YAMBO_FREE(tddft_wf%rhotwr1)
        YAMBO_FREE(tddft_wf%rhotwr2)
        YAMBO_FREE(tddft_wf%WF_symm1)
@@ -953,6 +982,7 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
      YAMBO_FREE(F_xc_gspace)
      YAMBO_FREE(FXC_K_diagonal)
    else if (BS_K_is_ALDA) then
+     YAMBO_FREE_GPU(DEV_VAR(F_xc_mat))
      YAMBO_FREE(F_xc_mat)
    endif
    !

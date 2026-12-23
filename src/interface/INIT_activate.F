@@ -3,7 +3,7 @@
 !
 ! Copyright (C) 2006 The Yambo Team
 !
-! Authors (see AUTHORS file for details): AM DS
+! Authors (see AUTHORS file for details): AM DS XW
 !
 subroutine INIT_activate()
  !
@@ -64,7 +64,7 @@ subroutine INIT_activate()
      else
        call CPU_activate("X")
      endif
-     call initactivate(1,'X_Threads')
+     call initactivate(1,'X_Threads X_WeightedBands')
    if (l_elel_corr.or.l_elphoton_corr) then
      call CPU_activate("DIP")
      call initactivate(1,'X_Threads DIP_Threads')
@@ -299,6 +299,8 @@ subroutine INIT_activate()
    endif
    if (index(BSS_mode,'c')/=0) then
         call initactivate(1,'WRbsWF BSSPertWidth BSSNEig')
+        call initactivate(1,'BSSChaseNex BSSChaseTol BSSChaseDeg BSSChaseMaxIter BSSChaseMaxDeg')
+        call initactivate(1,'BSSChaseDegExtra BSSChaseLanczosIter BSSChaseNumLanczos BSSChaseQR')
    endif
    !
    ! Special project dependent variables
@@ -635,6 +637,7 @@ subroutine INIT_activate()
      do i1=1,size(what,1)
        call initactivate(1,what(i1)//mode)
      enddo
+     call initactivate(1,'XoGemmBuff')
    end subroutine
    !
 end subroutine

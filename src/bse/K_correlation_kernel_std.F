@@ -67,8 +67,10 @@ function K_correlation_kernel_std(i_block,i_p,i_pmq,                            
  O_c2_p => DEV_VAR(BS_blk(i_block_2)%O_c)(:,:)
  !
  !DEV_ACC_DEBUG data present(O_c1_p,O_c2_p,G_m_G,g_rot,O1,O2)
- !DEV_ACC parallel loop private(i_g2,i_g3)
+ !DEV_ACC parallel loop private(i_g2,i_g3) async
  !DEV_CUF kernel do(1) <<<*,*>>>
+ !DEV_OMPGPU target map(DEV_PALLOC_M:O_c1_p,O_c2_p,G_m_G,g_rot,O1,O2)
+ !DEV_OMPGPU teams loop private(i_g2,i_g3)
  !DEV_OMP parallel do default(shared), private(i_g1,i_g2,i_g3)
  do i_g1=1,BS_n_g_W
    i_g2=DEV_VAR(g_rot)(DEV_VAR(G_m_G)(DEV_VAR(g_rot)(i_g1,iq_W_s)   ,ig_W   ),i_k_s_m1  )
@@ -77,6 +79,7 @@ function K_correlation_kernel_std(i_block,i_p,i_pmq,                            
    O2(i_g1)=O_c2_p(i_g3,iO2)*PHASE_2
  enddo
  !DEV_OMP end parallel do
+ !DEV_OMPGPU end target
  !DEV_ACC_DEBUG end data
  !
  !

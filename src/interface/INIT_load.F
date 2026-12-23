@@ -18,7 +18,7 @@ subroutine INIT_load(defs,en,q,k,X,Xw,Dip)
 &                        V_RL,V_kpt,V_sc,V_qp,V_coul,V_io,V_general,V_resp,V_real_time,V_nl_optics
  use X_m,           ONLY:Chi_mode,X_t,q_plus_G_direction,Q_Shift_Order,X_WeightedBands,&
 &                        global_gauge,Chi_linalg_mode, &
-&                        X_terminator_Kind,X_terminator_E,X_DbGd_percentual
+&                        X_terminator_Kind,X_terminator_E,X_DbGd_percentual,X_nbuffx
  use DIPOLES,       ONLY:DIPOLE_t
  use com,           ONLY:grid_paths
  use stderr,        ONLY:slash
@@ -291,6 +291,7 @@ subroutine INIT_load(defs,en,q,k,X,Xw,Dip)
  call Xload(X(5),Xw(5))
  call it(defs,'XTermKind','[X] X terminator ("none","BG" Bruneval-Gonze)',X_terminator_Kind,verb_level=V_resp)
  call it(defs,'XTermEn',  '[X] X terminator energy (only for kind="BG")',X_terminator_E,E_unit,verb_level=V_resp)
+ call it(defs,'XoGemmBuff','[X] Transitions per Xo GEMM block (0=auto: 2000 CPU, 50000 GPU)',X_nbuffx,verb_level=V_resp)
  call it('f',defs,'DrClassic', '[X] Use a classical model for the drude term',verb_level=V_resp)
  call it('f',defs,'mpERdb',  '[Xm] Write to disk MPA poles and residues')
  call it('f',defs,'WriteXo', '[X] Write on the-fly the IP response function',verb_level=V_resp)

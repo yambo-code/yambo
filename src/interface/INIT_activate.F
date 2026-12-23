@@ -637,6 +637,7 @@ subroutine INIT_activate()
      do i1=1,size(what,1)
        call initactivate(1,what(i1)//mode)
      enddo
+     call initactivate(1,'XoGemmBuff')
    end subroutine
    !
 end subroutine

@@ -9,13 +9,23 @@
 !
 !> @callgraph
 !> @callergraph
-subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
-&                              work,lwork,rhotw_mp_R,rhotw_mp_C,ntx)
+subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,l_res,Xo_scatt,&
+&                              work,lwork,rhotw_R,rhotw_C,nbuff,nbuff_C,ioff)
  !
  ! This subroutine must be kept thread-safe, since it is used
  ! inside an external omp loop.
  ! This means mostly that variables from modules should be used as
  ! intent(IN) and not modified.
+ !
+ ! Xo_gemm algorithm (CPU and GPU):
+ ! the scattering amplitudes of the poles of the coarse group i_cg, weighted by
+ ! sqrt(Z_eh_occ), are stored in the columns ioff+1:ioff+nt of the buffers
+ ! rhotw_R (rows of X) and rhotw_C (columns of X, only with a RL distribution
+ ! of X, otherwise rhotw_C is not used). X_irredux builds X from the buffers
+ ! with one GEMM per frequency.
+ ! Xo_res holds only the corrections that are not in the buffers (terminator
+ ! vv correction, normalization of the head for metallic poles); l_res tells
+ ! whether Xo_res is non-zero for this group.
  !
  use pars,          ONLY:SP,cZERO,cONE
  use DIPOLES,       ONLY:DIPOLE_t
@@ -31,7 +41,6 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
  use parallel_m,    ONLY:PAR_COM_RL_INDEX
  use devxlib,       ONLY:devxlib_memcpy_d2d,devxlib_conjg_d,devxlib_memset_d,&
 &                        devxlib_xGEMM_gpu
- use gpu_m,         ONLY:have_gpu
  !
  implicit none
  !
@@ -41,11 +50,12 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
  type(X_t),    intent(in) :: X
  type(DIPOLE_t),intent(in):: Dip
  integer,      intent(in) :: i_cg,iq
- integer,      intent(in) :: lwork,ntx
- complex(SP),  intent(out) DEV_ATTR :: Xo_res(X_rows(1):X_rows(2),X_cols(1):X_cols(2))
+ integer,      intent(in) :: lwork,nbuff,nbuff_C,ioff
+ complex(SP),  intent(inout) DEV_ATTR :: Xo_res(X_rows(1):X_rows(2),X_cols(1):X_cols(2))
+ logical,      intent(out):: l_res
  complex(SP),       target DEV_ATTR :: work(lwork)
- complex(SP)               DEV_ATTR :: rhotw_mp_R(X_rows(1):X_rows(2),ntx)
- complex(SP)               DEV_ATTR :: rhotw_mp_C(X_cols(1):X_cols(2),ntx)
+ complex(SP)               DEV_ATTR :: rhotw_R(X_rows(1):X_rows(2),nbuff)
+ complex(SP)               DEV_ATTR :: rhotw_C(X_cols(1):X_cols(2),nbuff_C)
  !
  ! Work sapce
  !
@@ -55,13 +65,15 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
  complex(SP), pointer DEV_ATTR :: Xo_scatt_rhotw_p(:)
  complex(SP), pointer DEV_ATTR :: rhotw_save(:), rhotw_save2(:)
  integer      :: sop_inv_l,X_ng,nt
- complex(SP)  :: ctmp,Z_
+ complex(SP)  :: ctmp,ctmp_res,Z_
  real(SP)     :: Z_eh_occ
  logical      :: l_X_term_vv
  integer      :: ngrho
  integer      :: X_rows1,X_rows2,X_cols1,X_cols2
  integer      :: ig1,ig2,ik,is,ikp,ikbz,ikpbz,i_spin,&
-&                isp,iv,ic,isave(4),n_poles,i_bg,ig_start
+&                isp,iv,ic,isave(4),n_poles,i_bg,ig_start,i_col
+ logical      :: l_RL
+ real(SP)     :: head_r,head_i,head_fac
  !
  ! DIPOLES
  !
@@ -72,7 +84,8 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
  isave     = 0
  n_poles   = sum(bare_grid_N(1:i_cg-1))
  Z_        = cONE
- call devxlib_memset_d(Xo_res,cZERO)
+ l_res     = .false.
+ l_RL      = PAR_COM_RL_INDEX%n_CPU>1
  !
  ngrho     = Xo_scatt%ngrho
  !
@@ -217,29 +230,31 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
    !
    !-------------^^^^^---------------------------------------
    !   
-   ! AF: in this implementation we just store the data in rhotw_mp_R/C
-   !     the actual building of Xo is done in X_irredux, using xGEMM
+   ! The amplitudes are stored in the buffers (column i_col);
+   ! X is built in X_irredux, using xGEMM
    !
-   !DEV_ACC_DEBUG data present(rhotw_mp_R,Xo_scatt_rhotw_p)
+   i_col=ioff+i_bg
+   !
+   !DEV_ACC_DEBUG data present(rhotw_R,Xo_scatt_rhotw_p)
    !DEV_ACC parallel loop async
    !DEV_CUF kernel do <<<*,*>>>
-   !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_mp_R,Xo_scatt_rhotw_p)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_R,Xo_scatt_rhotw_p)
    !DEV_OMPGPU teams loop
    do ig1=X_rows1,X_rows2
-     rhotw_mp_R(ig1,i_bg) = sqrt(Z_eh_occ) * conjg(Xo_scatt_rhotw_p(ig1))
+     rhotw_R(ig1,i_col) = sqrt(Z_eh_occ) * conjg(Xo_scatt_rhotw_p(ig1))
    enddo
    !DEV_OMPGPU end target
    !DEV_ACC_DEBUG end data
    !
-   if (have_gpu.or.PAR_COM_RL_INDEX%n_CPU>1) then
+   if (l_RL) then
      !
-     !DEV_ACC_DEBUG data present(rhotw_mp_C,Xo_scatt_rhotw_p)
+     !DEV_ACC_DEBUG data present(rhotw_C,Xo_scatt_rhotw_p)
      !DEV_ACC parallel loop async
      !DEV_CUF kernel do <<<*,*>>>
-     !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_mp_C,Xo_scatt_rhotw_p)
+     !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_C,Xo_scatt_rhotw_p)
      !DEV_OMPGPU teams loop
      do ig1=X_cols1,X_cols2
-       rhotw_mp_C(ig1,i_bg) = sqrt(Z_eh_occ) * conjg(Xo_scatt_rhotw_p(ig1))
+       rhotw_C(ig1,i_col) = sqrt(Z_eh_occ) * conjg(Xo_scatt_rhotw_p(ig1))
      enddo
      !DEV_OMPGPU end target
      !DEV_ACC_DEBUG end data
@@ -251,6 +266,11 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
    ! (ic is running in valence)
    !
    if (l_X_term_vv.and.iv==ic) then 
+     !
+     if (.not.l_res) then
+       call devxlib_memset_d(Xo_res,cZERO)
+       l_res=.true.
+     endif
      !
      Xo_scatt%is = (/iv,ik,1,i_spin/)
      Xo_scatt%os = (/iv,ik,1,i_spin/)
@@ -315,56 +335,63 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,Xo_scatt,&
    !
  enddo loop_bare_grid
  !
+ ! finalize: metallic poles (iq=1, |Pt|<Energy_treshold)
  !
- ! build the residues
+ ! The head of the residual is divided by drude_n_states. The GEMM in X_irredux
+ ! adds the whole head = sum_i rhotw_R(1,i) conjg(rhotw_C(1,i)), so here
+ ! (1/drude_n_states-1) times the same sum is added to Xo_res(1,1).
+ ! Wings and body are not renormalized.
  !
  nt = bare_grid_N(i_cg)
  !
- ! mm_cgemm_gpu
- !
-#if ! defined _GPU
- !
- ! This step is performed only by the CPU implementation
- ! the GPU one performing the GEMM's in X_irredux.F
- !
- if (PAR_COM_RL_INDEX%n_CPU>1) then
+ if (iq==1.and.abs(coarse_grid_Pt(i_cg))<Dip%Energy_treshold.and.drude_n_states>0.and.&
+&    X_rows1==1.and.X_cols1==1) then
    !
-   call devxlib_xGEMM_gpu('N','C',X_rows(2)-X_rows(1)+1, X_cols(2)-X_cols(1)+1, nt, cONE, &
-&                         rhotw_mp_R, X_rows(2)-X_rows(1)+1, &
-&                         rhotw_mp_C, X_cols(2)-X_cols(1)+1, &
-&                         cONE, Xo_res, X_rows(2)-X_rows(1)+1 )
+   head_r=0._SP
+   head_i=0._SP
    !
- else
+   if (l_RL) then
+     !DEV_ACC_DEBUG data present(rhotw_R,rhotw_C)
+     !DEV_ACC parallel loop reduction(+:head_r,head_i)
+     !DEV_CUF kernel do <<<*,*>>>
+     !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_R,rhotw_C) map(tofrom:head_r,head_i)
+     !DEV_OMPGPU teams loop reduction(+:head_r,head_i)
+     do i_bg = ioff+1, ioff+nt
+       head_r=head_r+real(rhotw_R(1,i_bg)*conjg(rhotw_C(1,i_bg)),SP)
+       head_i=head_i+aimag(rhotw_R(1,i_bg)*conjg(rhotw_C(1,i_bg)))
+     enddo
+     !DEV_OMPGPU end target
+     !DEV_ACC_DEBUG end data
+   else
+     !DEV_ACC_DEBUG data present(rhotw_R)
+     !DEV_ACC parallel loop reduction(+:head_r)
+     !DEV_CUF kernel do <<<*,*>>>
+     !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_R) map(tofrom:head_r)
+     !DEV_OMPGPU teams loop reduction(+:head_r)
+     do i_bg = ioff+1, ioff+nt
+       head_r=head_r+real(rhotw_R(1,i_bg)*conjg(rhotw_R(1,i_bg)),SP)
+     enddo
+     !DEV_OMPGPU end target
+     !DEV_ACC_DEBUG end data
+   endif
    !
-   call devxlib_xGEMM_gpu('N','C',X_rows(2)-X_rows(1)+1, X_cols(2)-X_cols(1)+1, nt, cONE, &
-&                         rhotw_mp_R, X_rows(2)-X_rows(1)+1, &
-&                         rhotw_mp_R, X_cols(2)-X_cols(1)+1, &
-&                         cONE, Xo_res, X_rows(2)-X_rows(1)+1 )
+   if (.not.l_res) then
+     call devxlib_memset_d(Xo_res,cZERO)
+     l_res=.true.
+   endif
    !
- endif
-#endif
-
- !
- ! finalize
- !
- if (iq==1.and.abs(coarse_grid_Pt(i_cg))<Dip%Energy_treshold) then
-    !
-#ifdef _GPU
-    !DEV_ACC parallel loop async
-    !DEV_CUF kernel do <<<*,*>>>
-    !DEV_OMPGPU target map(DEV_PALLOC_M:rhotw_mp_R,rhotw_mp_C)
-    !DEV_OMPGPU teams loop
-    do i_bg = 1, nt
-      rhotw_mp_R(1,i_bg) = rhotw_mp_R(1,i_bg) / sqrt(real(drude_n_states,SP))
-      rhotw_mp_C(1,i_bg) = rhotw_mp_C(1,i_bg) / sqrt(real(drude_n_states,SP))
-    enddo
-    !DEV_OMPGPU end target
-#else
-    !
-    Xo_res(1,1)=Xo_res(1,1)/real(drude_n_states,SP)
-    !
-#endif
-    !
+   head_fac=1._SP/real(drude_n_states,SP)-1._SP
+   ctmp=head_fac*cmplx(head_r,head_i,SP)
+   !
+   !DEV_ACC_DEBUG data present(Xo_res)
+   !DEV_ACC serial
+   !DEV_OMPGPU target map(DEV_PALLOC_M:Xo_res)
+   ctmp_res=Xo_res(1,1)
+   Xo_res(1,1)=ctmp_res+ctmp
+   !DEV_OMPGPU end target
+   !DEV_ACC end serial
+   !DEV_ACC_DEBUG end data
+   !
  endif
  !
 end subroutine X_irredux_residuals

@@ -195,6 +195,7 @@ module it_tools
          if (initmode==0) then
            rstatus=0
            nrnlvls=nrnlvls+1
+           if (nrnlvls>maxrnlvls) call error('[PARSER] Too many runlevels: increase maxrnlvls in mod_itm.F')
            rnlvls(nrnlvls,1)=name
            rnlvls(nrnlvls,2)=description
          else if (initmode==4) then
@@ -210,6 +211,7 @@ module it_tools
          if (initmode==0) then
            fstatus=0
            nflags=nflags+1
+           if (nflags>maxflags) call error('[PARSER] Too many input flags: increase maxflags in mod_itm.F')
            flags(nflags,1)=name
            flags(nflags,2)=description
            if (present(verb_level)) call initverbosity(name,nflags,'f',defs,verb_level)

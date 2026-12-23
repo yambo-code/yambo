@@ -224,7 +224,7 @@ subroutine error(mesg)
  use LIVE_t,     ONLY:LIVE_message,live_timing_is_on
 #endif
  use pars,       ONLY:lchlen
- use stderr,     ONLY:STRING_pack,logfile_unit,log_as_a_file
+ use stderr,     ONLY:STRING_pack,logfile_unit,log_as_a_file,write_to_log
  use com,        ONLY:secnm,msg
 #if defined _MPI
  use parallel_m, ONLY:mpi_comm_world,ncpu
@@ -239,6 +239,9 @@ subroutine error(mesg)
  character(lchlen)  :: mesg_loc
  !
  live_timing_is_on=.FALSE.
+ !
+ ! Needed to dump the message when the log is not active yet (or anymore)
+ write_to_log=.TRUE.
  !
  mesg_loc=mesg
  if (mesg(1:1)/=" ") mesg_loc=" "//mesg

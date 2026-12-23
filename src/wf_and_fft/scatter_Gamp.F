@@ -22,7 +22,7 @@ subroutine DEV_SUB(scatter_Gamp)(isc,mode)
  use R_lattice,     ONLY:d3q_factor,RIM_ng,RIM_qpg,RIM_is_diagonal,&
 &                        bare_qpg,RIM_anisotropy,RIM_n_rand_pts,cut_is_slab,&
 &                        DEV_VAR(RIM_qpg),DEV_VAR(bare_qpg)
- use devxlib,       ONLY:devxlib_mapped
+ use devxlib,       ONLY:devxlib_mapped,devxlib_memset_d
  use gpu_m
  use timing_m
  !
@@ -182,20 +182,13 @@ subroutine DEV_SUB(scatter_Gamp)(isc,mode)
  !
  ! Anisotropy correction
  !
- !
- ! The condition is evaluated on the host: referencing the character
- ! dummy "mode" (often a literal) inside an OpenMP target region makes
- ! nvfortran map it tofrom, and the copy-back segfaults
- !
  if (.not.l_col_cut.and.ng_rows1==1.and.ng_cols1==1.and. &
 &    all((/iq==1,RIM_ng>0,mode=='c',RIM_anisotropy/=0._SP/))) then
-   !DEV_ACC_DEBUG data present(gamp_p)
-   !DEV_ACC serial async
-   !DEV_OMPGPU target map(DEV_PALLOC_M:gamp_p)
+#ifdef _GPU_LOC
+   call devxlib_memset_d(gamp_p,cmplx(RIM_anisotropy/2._SP,0._SP,SP),range1=(/1,1/),range2=(/1,1/))
+#else
    gamp_p(1,1)=RIM_anisotropy/2._SP
-   !DEV_OMPGPU end target
-   !DEV_ACC end serial
-   !DEV_ACC_DEBUG end data
+#endif
  endif
  !
  call timing(subname,opr="stop")

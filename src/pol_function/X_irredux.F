@@ -518,7 +518,6 @@ subroutine X_irredux(iq,what,X_par,Xen,Xk,Xw,X,Dip)
    !=========================================================
    !
    k_blk=blk_n(i_blk)
-   if (k_blk==0) cycle block_loop
    !
    !DEV_OMP do schedule(static)
    do i_chunk = 1,n_chunk
@@ -526,7 +525,7 @@ subroutine X_irredux(iq,what,X_par,Xen,Xk,Xw,X,Dip)
      c1=X_cols1+(i_chunk-1)*chunk_size
      c2=min(c1+chunk_size-1,X_cols2)
      nc=c2-c1+1
-     if (nc<=0) cycle
+     if (nc<=0.or.k_blk==0) cycle
      !
      freq_loop: do iw=1,Xw%n_freqs
        !

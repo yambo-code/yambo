@@ -707,7 +707,7 @@ subroutine K_gather_batched(l_std_alg,nG,nl,lst,iO,p,cj,ph,Omat,ncol,O_c,ldO)
    !DEV_ACC_DEBUG data present(lst,iO,p,cj,ph,O_c,Omat,G_m_G,g_rot)
    !DEV_ACC parallel loop collapse(2) private(c,i_g2,i_g2p,val)
    !DEV_CUF kernel do(2) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:lst,iO,p,cj,ph,O_c,Omat,G_m_G,g_rot)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:lst,iO,p,cj,ph,O_c,Omat,G_m_G,g_rot)
    !DEV_OMPGPU teams loop collapse(2) private(c,i_g2,i_g2p,val)
    !DEV_OMP parallel do default(shared), private(jj,g,c,i_g2,i_g2p,val) collapse(2)
    do jj=1,nl
@@ -728,7 +728,7 @@ subroutine K_gather_batched(l_std_alg,nG,nl,lst,iO,p,cj,ph,Omat,ncol,O_c,ldO)
    !DEV_ACC_DEBUG data present(lst,iO,p,O_c,Omat,G_m_G,g_rot)
    !DEV_ACC parallel loop collapse(2) private(c,i_g3,i_g4)
    !DEV_CUF kernel do(2) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:lst,iO,p,O_c,Omat,G_m_G,g_rot)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:lst,iO,p,O_c,Omat,G_m_G,g_rot)
    !DEV_OMPGPU teams loop collapse(2) private(c,i_g3,i_g4)
    !DEV_OMP parallel do default(shared), private(jj,g,c,i_g3,i_g4) collapse(2)
    do jj=1,nl
@@ -764,7 +764,7 @@ subroutine K_pwise_batched(nG,nc,O,A,W)
  !DEV_ACC_DEBUG data present(O,A,W)
  !DEV_ACC parallel loop collapse(2)
  !DEV_CUF kernel do(2) <<<*,*>>>
- !DEV_OMPGPU target map(present,alloc:O,A,W)
+ !DEV_OMPGPU target map(DEV_PALLOC_M:O,A,W)
  !DEV_OMPGPU teams loop collapse(2)
  !DEV_OMP parallel do default(shared), private(c,g) collapse(2)
  do c=1,nc
@@ -798,7 +798,7 @@ subroutine K_dot_batched(nG,ne,nTk,nTp,n1,n2,e_row,e_col,e_c1,e_c2,O2mat,Amat,H_
  !DEV_ACC_DEBUG data present(e_row,e_col,e_c1,e_c2,O2mat,Amat,H_g)
  !DEV_ACC parallel loop private(g,acc_r,acc_i,v)
  !DEV_CUF kernel do(1) <<<*,*>>>
- !DEV_OMPGPU target map(present,alloc:e_row,e_col,e_c1,e_c2,O2mat,Amat,H_g)
+ !DEV_OMPGPU target map(DEV_PALLOC_M:e_row,e_col,e_c1,e_c2,O2mat,Amat,H_g)
  !DEV_OMPGPU teams loop private(g,acc_r,acc_i,v)
  !DEV_OMP parallel do default(shared), private(e,g,acc_r,acc_i,v)
  do e=1,ne

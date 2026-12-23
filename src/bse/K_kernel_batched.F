@@ -61,7 +61,7 @@ subroutine K_exchange_batched(iq,mode,BS_n_g,BS_T_grp_k,BS_T_grp_p,H_x_batched)
  !DEV_ACC_DEBUG data present(S_g,Ok_p,bare_qpg)
  !DEV_ACC parallel loop collapse(2)
  !DEV_CUF kernel do(2) <<<*,*>>>
- !DEV_OMPGPU target map(present,alloc:S_g,Ok_p,bare_qpg)
+ !DEV_OMPGPU target map(DEV_PALLOC_M:S_g,Ok_p,bare_qpg)
  !DEV_OMPGPU teams loop collapse(2)
  do iT=1,nTk
    do ig=1,BS_n_g
@@ -79,7 +79,7 @@ subroutine K_exchange_batched(iq,mode,BS_n_g,BS_T_grp_k,BS_T_grp_p,H_x_batched)
    !DEV_ACC_DEBUG data present(H_x_g)
    !DEV_ACC parallel loop collapse(2)
    !DEV_CUF kernel do(2) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:H_x_g)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:H_x_g)
    !DEV_OMPGPU teams loop collapse(2)
    do iT=1,nTp
      do ig=1,nTk
@@ -96,7 +96,7 @@ subroutine K_exchange_batched(iq,mode,BS_n_g,BS_T_grp_k,BS_T_grp_p,H_x_batched)
    !DEV_ACC_DEBUG data present(Pm_g,Op_p,minus_G)
    !DEV_ACC parallel loop collapse(2)
    !DEV_CUF kernel do(2) <<<*,*>>>
-   !DEV_OMPGPU target map(present,alloc:Pm_g,Op_p,minus_G)
+   !DEV_OMPGPU target map(DEV_PALLOC_M:Pm_g,Op_p,minus_G)
    !DEV_OMPGPU teams loop collapse(2)
    do iT=1,nTp
      do ig=1,BS_n_g
@@ -185,7 +185,7 @@ subroutine K_tddft_batched(mode,BS_n_g,BS_T_grp_k,BS_T_grp_p,H_tddft_batched)
        !DEV_ACC_DEBUG data present(Pm_g,Ok_p,minus_G)
        !DEV_ACC parallel loop collapse(2)
        !DEV_CUF kernel do(2) <<<*,*>>>
-       !DEV_OMPGPU target map(present,alloc:Pm_g,Ok_p,minus_G)
+       !DEV_OMPGPU target map(DEV_PALLOC_M:Pm_g,Ok_p,minus_G)
        !DEV_OMPGPU teams loop collapse(2)
        do iT=1,nTk
          do ig=1,BS_n_g
@@ -215,7 +215,7 @@ subroutine K_tddft_batched(mode,BS_n_g,BS_T_grp_k,BS_T_grp_p,H_tddft_batched)
  !DEV_ACC_DEBUG data present(H_g)
  !DEV_ACC parallel loop collapse(2)
  !DEV_CUF kernel do(2) <<<*,*>>>
- !DEV_OMPGPU target map(present,alloc:H_g)
+ !DEV_OMPGPU target map(DEV_PALLOC_M:H_g)
  !DEV_OMPGPU teams loop collapse(2)
  do iT=1,nTp
    do ig=1,nTk

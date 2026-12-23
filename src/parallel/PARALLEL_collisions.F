@@ -184,7 +184,7 @@ subroutine PARALLEL_collisions( k, COLL )
    !
    if (l_eval_collisions) then
      !
-     if ( (.not.l_par_SE).or.(.not.l_par_SX) ) then
+     if ( .not.(l_par_SE.or.l_par_SX) ) then
        !
        do i_q=1,nqbz
          !

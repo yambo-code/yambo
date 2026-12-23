@@ -320,7 +320,7 @@ subroutine RT_occ_time_plot(En,kpt,n_T_steps)
  !
  YAMBO_FREE(spin_factors)
  YAMBO_FREE(magn_factors)
- YAMBO_FREE(k_flag)
+ YAMBO_FREE_NO_DEV_CHECK(k_flag)
  !
  call timing('RT_occ_time',OPR='stop')
  !

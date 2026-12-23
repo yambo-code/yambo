@@ -31,7 +31,7 @@ subroutine K_diago_R_res(mode, i_BS_mat, BS_E, &
  character(*),intent(in)  :: mode
  integer,     intent(in)  :: i_BS_mat, neigs_this_cpu, neig_shift
  complex(SP), allocatable,         intent(in)  :: BS_E(:)
- complex(SP), pointer,             intent(out) :: BS_R_right(:)
+ complex(SP), pointer,             intent(inout) :: BS_R_right(:)
  complex(SP), target, allocatable, intent(in)  :: BS_V_right(:,:)
  !
  ! Workspace

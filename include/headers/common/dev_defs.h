@@ -67,3 +67,17 @@
 #else
 #  define DEV_OMP !!!!
 #endif
+
+/*
+ * Map type for data that must already be on the device, used as
+ * !DEV_OMPGPU target map(DEV_PALLOC_M: ...). nvfortran does not support
+ * the "present" map-type modifier, so it gets plain "alloc" there.
+ * nvfortran defines __NVCOMPILER and __PGI (not __NVFORTRAN).
+ */
+#if defined _OPENMP_GPU
+#if defined __NVCOMPILER || defined __PGI
+#  define DEV_PALLOC_M alloc
+#else
+#  define DEV_PALLOC_M present, alloc
+#endif
+#endif

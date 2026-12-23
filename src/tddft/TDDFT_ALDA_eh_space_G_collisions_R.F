@@ -130,7 +130,7 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_R(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
      !
      !DEV_ACC parallel loop async
      !DEV_CUF kernel do(1) <<<*,*>>>
-     !DEV_OMPGPU target map(present,alloc:rhotwr_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
+     !DEV_OMPGPU target map(DEV_PALLOC_M:rhotwr_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
      !DEV_OMPGPU teams loop
      !DEV_OMP parallel do default(shared), private(ifft)
      do ifft=1,fft_size
@@ -160,7 +160,7 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_R(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
          !
          !DEV_ACC parallel loop async
          !DEV_CUF kernel do(1) <<<*,*>>>
-         !DEV_OMPGPU target map(present,alloc:rhotwr_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
+         !DEV_OMPGPU target map(DEV_PALLOC_M:rhotwr_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
          !DEV_OMPGPU teams loop
          !DEV_OMP parallel do default(shared), private(ifft)
          do ifft=1,fft_size
@@ -185,7 +185,7 @@ subroutine TDDFT_ALDA_eh_space_G_collisions_R(iq,Xk,i_T_grp,NG,l_bs_tddft_wf_in_
          !
          !DEV_ACC parallel loop async private(rhotwr_tmp)
          !DEV_CUF kernel do(1) <<<*,*>>>
-         !DEV_OMPGPU target map(present,alloc:rhotwr_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
+         !DEV_OMPGPU target map(DEV_PALLOC_M:rhotwr_p,WF_symm1_p,WF_symm2_p,F_xc_mat)
          !DEV_OMPGPU teams loop private(rhotwr_tmp,ip_spinor,jp_spinor)
          !DEV_OMP parallel do default(shared), private(ifft,ip_spinor,jp_spinor,rhotwr_tmp)
          do ifft=1,fft_size

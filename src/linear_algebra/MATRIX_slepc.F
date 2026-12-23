@@ -34,7 +34,7 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
  ! This routine can be called from within Matrix_driver.F but should be kept in
  ! a separate source file for clarity.
  !
- use pars,          ONLY : SP,cI
+ use pars,          ONLY : SP,cI,schlen
  use units,         ONLY : HA2EV
  use com,           ONLY : msg
  use stderr,        ONLY : intc
@@ -100,6 +100,18 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
  !
  logical           :: l_precondition
  character(len=30) :: rowfmt
+ character(schlen) :: BSS_slepc_precondition_out
+ !
+ ! LU factorization packages, in order of preference. The PETSc native one only
+ ! works on sequential matrices (i.e. 1 MPI task); the others must be compiled in PETSc.
+ integer, parameter                 :: n_lu_solvers=7
+ MatSolverType, parameter           :: lu_solvers(n_lu_solvers)=[character(len=80) :: &
+ &                                     MATSOLVERPETSC,MATSOLVERMUMPS,MATSOLVERSUPERLU_DIST,&
+ &                                     MATSOLVERSCALAPACK,MATSOLVERELEMENTAL,MATSOLVERMKL_CPARDISO,&
+ &                                     MATSOLVERSTRUMPACK]
+ MatSolverType                      :: lu_solver
+ PetscBool                          :: l_lu_available
+ integer                            :: i_solver
  !
  !
  call MatGetSize(M_slepc,Nsize,Msize,ierr)
@@ -231,12 +243,39 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
    ! Pass pckind to slepc
    call PCSetType(pc,pckind,ierr)
    !
+   if (trim(pckind)==trim(PCLU)) then
+     !
+     ! LU needs a factorization package supporting the matrix type. With more than one
+     ! MPI task the matrix is distributed (mpidense/mpiaij) and PETSc can factorize it only
+     ! through external packages (MUMPS, SuperLU_dist, ScaLAPACK, ...). If none is available,
+     ! EPSSolve fails in STSetUp. In that case gather the whole matrix on each task
+     ! (PCREDUNDANT) and use there the sequential LU factorization.
+     !
+     lu_solver=" "
+     do i_solver=1,n_lu_solvers
+       call MatGetFactorAvailable(M_slepc,lu_solvers(i_solver),MAT_FACTOR_LU,l_lu_available,ierr)
+       if (ierr==0.and.l_lu_available) then
+         lu_solver=lu_solvers(i_solver)
+         exit
+       endif
+     enddo
+     !
+     if (len_trim(lu_solver)>0) then
+       call PCFactorSetMatSolverType(pc,lu_solver,ierr)
+     else
+       call warning(" [SLEPC] No parallel LU solver available in PETSc. Using redundant sequential LU")
+       pckind=PCREDUNDANT
+       call PCSetType(pc,pckind,ierr)
+     endif
+     !
+   endif
+   !
    !call STSetType(st,stkind,ierr)
    !call KSPSetType(ksp,kspkind,ierr)
    !if (l_precondition) call PCSetType(pc,pckind,ierr)
  endif
  !
- BSS_slepc_precondition=trim(stkind)//"+"//trim(kspkind)//"+"//trim(pckind)
+ BSS_slepc_precondition_out=trim(stkind)//"+"//trim(kspkind)//"+"//trim(pckind)
  !
  if (BSS_slepc_extraction == 'ritz')              extr = EPS_RITZ
  if (BSS_slepc_extraction == 'harmonic')          extr = EPS_HARMONIC         
@@ -309,7 +348,7 @@ subroutine MATRIX_slepc(M_slepc,n_eig,V_right,V_left,E_real,E_cmpl)
  !
  call msg( 'sr', '[SLEPC] Approach                          ',BSS_slepc_approach)
  !
- call msg( 'sr', '[SLEPC] Precondition method               ',BSS_slepc_precondition)
+ call msg( 'sr', '[SLEPC] Precondition method               ',BSS_slepc_precondition_out)
  call msg( 'sr', '[SLEPC] Extraction method                 ',BSS_slepc_extraction)
  call msg( 'sr', '[SLEPC] Number of requested eigenvalues   ', n_eig ) 
  !

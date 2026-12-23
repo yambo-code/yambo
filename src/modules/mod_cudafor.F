@@ -86,13 +86,13 @@
 !Start cudafor module
 module cudafor_m_y
 use iso_c_binding
-#if defined _OPENACC
+#if defined _OPENACC || (defined _OPENMP_GPU && defined _CUDA)
 use devxlib_environment
 #endif
 implicit none
 private
 
-#if defined _OPENACC
+#if defined _OPENACC || (defined _OPENMP_GPU && defined _CUDA)
 
 public :: c_devptr
 public :: cuda_stream_kind

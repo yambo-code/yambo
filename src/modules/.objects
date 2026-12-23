@@ -22,6 +22,9 @@ ELPH_objects = mod_ELPH.o
 #if defined _OPENACC
 DEV_objects_BASE = mod_cudafor.o mod_cufft.o
 #endif
+#if defined _OPENMP_GPU && defined _CUDA
+DEV_objects_BASE = mod_cudafor.o mod_cufft.o
+#endif
 #if defined _OPENMP_GPU && defined _MKLGPU
 DEV_objects_BASE = mod_mklfft_gpu.o
 #endif

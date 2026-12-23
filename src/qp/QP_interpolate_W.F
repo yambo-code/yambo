@@ -91,6 +91,8 @@ subroutine QP_interpolate_W(X,Xw,q,mode)
    endif
  enddo
  !
+ where (abs(q_grid_b_rlu)<zero_dfl) q_grid_b_rlu=0._SP
+ !
  ! GS needed later for if clause, apparently idir not defined unless a cutoff is there?
  !
  if  (.not. cut_is_slab) then 
@@ -245,6 +247,7 @@ subroutine QP_interpolate_W(X,Xw,q,mode)
  enddo
  !
  X%ng = ng_save
+ YAMBO_FREE_GPU(X_mat)
  YAMBO_FREE(X_mat)
  !
  !~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

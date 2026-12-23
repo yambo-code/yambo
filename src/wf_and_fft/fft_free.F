@@ -20,7 +20,7 @@ subroutine fft_free()
 &                   DEV_VAR(fft_g_table),DEV_VAR(fft_rot_r),DEV_VAR(fft_rot_r_inv)
 #  if defined _CUDAF
  use cufft
-#  elif defined _OPENACC && defined _CUDA
+#  elif defined _CUDA
  use cufft_m
 #  elif defined _HIP
  use hipfft_m

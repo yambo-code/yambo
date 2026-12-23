@@ -21,6 +21,10 @@ subroutine f_build_ext(E,Ef)
  !
  integer :: i1,i2,is
  !
+ ! nvfortran -mp=gpu: a host collapse() loop with a zero extent
+ ! aborts with an integer divide by zero (e.g. E(k+q) with no fine-grid points)
+ if (E%nb<=0 .or. E%nk<=0 .or. n_sp_pol<=0) return
+ !
  !$omp parallel do default(shared), private(i1,i2,is), collapse(3)
  do i1=1,E%nb
    do i2=1,E%nk

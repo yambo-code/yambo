@@ -89,9 +89,9 @@ subroutine DIPOLE_kb_sum(rho,pp_dim_yambo,ib_range,iv,ic,XX)
  if (pp_dim_yambo==0) return
  !
  !DEV_ACC_DEBUG data present(drho,XX)
- !DEV_ACC parallel loop collapse(3)
+ !DEV_ACC parallel loop collapse(3) async
  !DEV_CUF kernel do(3)
- !DEV_OMPGPU target map(present,alloc:drho,XX)
+ !DEV_OMPGPU target map(DEV_PALLOC_M:drho,XX)
  !DEV_OMPGPU teams loop collapse(3)
  !DEV_OMP parallel do default(shared), private(i1,i2,i_spinor), collapse(3)
  do i1=1,pp_dim_yambo

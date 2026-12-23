@@ -138,13 +138,16 @@ subroutine K_exchange_collisions(iq,Xk,i_T_grp,NG,l_bs_exch_wf_in_loop)
        O_x_sym_p => DEV_VAR(BS_T_grp(i_T_grp_last_with_identity_sym)%O_x)
        !
        !DEV_ACC_DEBUG data present(O_x_p,O_x_sym_p,g_rot,sop_inv)
-       !DEV_ACC parallel loop private(i_g1,i_g2)
+       !DEV_ACC parallel loop private(i_g1,i_g2) async
        !DEV_CUF kernel do (1) <<<*,*>>>
+       !DEV_OMPGPU target map(DEV_PALLOC_M:O_x_p,O_x_sym_p,g_rot,sop_inv)
+       !DEV_OMPGPU teams loop private(i_g1,i_g2)
        !DEV_OMP parallel do default(shared), private(i_g1,i_g2)
        do i_g1=2,BS_n_g_exch
          i_g2=DEV_VAR(g_rot)(i_g1,DEV_VAR(sop_inv)(i_s))
          O_x_p(i_g1,i_T_el) = O_x_sym_p(i_g2,i_T_el_last_with_identity_sym)
        enddo
+       !DEV_OMPGPU end target
        !DEV_ACC_DEBUG end data
        !
        if (i_s>nsym/(i_time_rev+1)) call devxlib_conjg_d(BS_T_grp(i_T_grp)%DEV_VAR(O_x)(:,i_T_el),range1=(/2,BS_n_g_exch/) )

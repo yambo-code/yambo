@@ -269,9 +269,8 @@ integer function io_DB1(E,k,ID)
    YAMBO_ALLOC(wf_nc_k,(k%nibz))
    YAMBO_ALLOC(wf_igk,(wf_ncx,k%nibz))
    !
-   YAMBO_ALLOC_GPU(DEV_VAR(g_vec),(ng_vec,3))
-   !
    if (have_gpu) then
+     YAMBO_ALLOC_GPU(DEV_VAR(g_vec),(ng_vec,3))
      YAMBO_ALLOC_GPU(DEV_VAR(wf_igk),(wf_ncx,k%nibz))
    endif
    !

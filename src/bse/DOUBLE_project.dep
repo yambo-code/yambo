@@ -10,9 +10,11 @@
  K_Transition_check.o
  K_Transitions_setup.o
  K_WF_phases.o
+ K_block_tables.o
  K_blocks.o
  K_components_folded_in_serial_arrays.o
  K_compress.o
+ K_correlation_batched.o
  K_correlation_collisions_dir.o
  K_correlation_collisions_std.o
  K_correlation_kernel_dir.o
@@ -39,6 +41,7 @@
  K_inversion_engine.o
  K_inversion_restart.o
  K_kernel.o
+ K_kernel_batched.o
  K_multiply_by_V.o
  K_multiply_by_V_slepc.o
  K_multiply_by_V_slepc_nest.o

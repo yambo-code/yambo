@@ -39,7 +39,7 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,l_res,Xo_scatt,&
  use vec_operate,   ONLY:v_norm
  use collision_el,  ONLY:elemental_collision
  use parallel_m,    ONLY:PAR_COM_RL_INDEX
- use devxlib,       ONLY:devxlib_memcpy_d2d,devxlib_conjg_d,devxlib_memset_d,&
+ use devxlib,       ONLY:devxlib_memcpy_d2d,devxlib_memcpy_d2h,devxlib_conjg_d,devxlib_memset_d,&
 &                        devxlib_xGEMM_gpu
  !
  implicit none
@@ -65,7 +65,7 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,l_res,Xo_scatt,&
  complex(SP), pointer DEV_ATTR :: Xo_scatt_rhotw_p(:)
  complex(SP), pointer DEV_ATTR :: rhotw_save(:), rhotw_save2(:)
  integer      :: sop_inv_l,X_ng,nt
- complex(SP)  :: ctmp,ctmp_res,Z_
+ complex(SP)  :: ctmp,Xo_res_head(1),Z_
  real(SP)     :: Z_eh_occ
  logical      :: l_X_term_vv
  integer      :: ngrho
@@ -203,18 +203,12 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,l_res,Xo_scatt,&
      !       Only using also <psi_nk+q | = <psi_nk | (1 + O(q) ) we recover the correct result.
      !
      !
-     !DEV_ACC_DEBUG data present(Xo_scatt_rhotw_p)
-     !DEV_ACC serial async
-     !DEV_OMPGPU target map(DEV_PALLOC_M:Xo_scatt_rhotw_p)
+     if(iv/=ic) ctmp=    -conjg(DIP_projected)
+     if(iv==ic) ctmp=cONE-conjg(DIP_projected)
      !
-     if(iv/=ic) Xo_scatt_rhotw_p(1)=    -conjg(DIP_projected)
-     if(iv==ic) Xo_scatt_rhotw_p(1)=cONE-conjg(DIP_projected)
+     if (l_X_term_vv.and.iv==ic) ctmp=cZERO
      !
-     if (l_X_term_vv.and.iv==ic) Xo_scatt_rhotw_p(1)=0.0_SP
-     !
-     !DEV_OMPGPU end target
-     !DEV_ACC end serial
-     !DEV_ACC_DEBUG end data
+     call devxlib_memset_d(Xo_scatt_rhotw_p,ctmp,range1=(/1,1/))
      !
    else
      !
@@ -280,13 +274,7 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,l_res,Xo_scatt,&
      call devxlib_memcpy_d2d(rhotw_save2,Xo_scatt_rhotw_p)
      !
      if (X%ng==1) then
-       !DEV_ACC_DEBUG data present(Xo_scatt_rhotw_p)
-       !DEV_ACC serial async
-       !DEV_OMPGPU target map(DEV_PALLOC_M:Xo_scatt_rhotw_p)
-       Xo_scatt_rhotw_p(1)=cONE 
-       !DEV_OMPGPU end target
-       !DEV_ACC end serial
-       !DEV_ACC_DEBUG end data
+       call devxlib_memset_d(Xo_scatt_rhotw_p,cONE,range1=(/1,1/))
      else
        call scatter_Bamp_gpu(Xo_scatt)
      endif
@@ -383,14 +371,9 @@ subroutine X_irredux_residuals(Xen,Xk,X,Dip,i_cg,iq,Xo_res,l_res,Xo_scatt,&
    head_fac=1._SP/real(drude_n_states,SP)-1._SP
    ctmp=head_fac*cmplx(head_r,head_i,SP)
    !
-   !DEV_ACC_DEBUG data present(Xo_res)
-   !DEV_ACC serial
-   !DEV_OMPGPU target map(DEV_PALLOC_M:Xo_res)
-   ctmp_res=Xo_res(1,1)
-   Xo_res(1,1)=ctmp_res+ctmp
-   !DEV_OMPGPU end target
-   !DEV_ACC end serial
-   !DEV_ACC_DEBUG end data
+   call devxlib_memcpy_d2h(Xo_res_head,Xo_res(:,1),range1=(/1,1/))
+   ctmp=Xo_res_head(1)+ctmp
+   call devxlib_memset_d(Xo_res,ctmp,range1=(/1,1/),range2=(/1,1/))
    !
  endif
  !

@@ -131,7 +131,7 @@ subroutine K_correlation_batched(iq,i_block,i_Tgrp_k,i_Tgrp_p,H_pos_start,mode_n
  use D_lattice,     ONLY:nsym,i_time_rev,sop_inv,sop_tab,i_space_inv
  use R_lattice,     ONLY:bz_samp,qindx_X,qindx_B,qindx_B_load
  use parallel_m,    ONLY:PAR_K_scheme
- use devxlib,       ONLY:devxlib_memcpy_d2h
+ use devxlib,       ONLY:devxlib_memcpy_d2h,devxlib_memset_d
 #include<y_memory.h>
  !
  !
@@ -362,7 +362,7 @@ subroutine K_correlation_batched(iq,i_block,i_Tgrp_k,i_Tgrp_p,H_pos_start,mode_n
  allocate(id1(nA_k,nA_p),id2(nB_k,nB_p))
  !
  YAMBO_ALLOC_GPU(H_g,(nTk,nTp))
- H_g=cZERO
+ call devxlib_memset_d(H_g,cZERO)
  !
  i_sub_start=1
  do while (i_sub_start<=nS)
@@ -630,12 +630,14 @@ subroutine K_correlation_batched_chunk(l_std_alg,nG,n1,n2,ne,nTk,nTp,c_iO1,c_sb1
  do i=1,ig1
    sb=g1_sb(i)
    call K_gather_batched(l_std_alg,nG,g1_n(i),d_ipack(g1_o(i)),d_ipack(o_iO1),d_ipack(o_p1),d_ipack(o_cj1),&
-&                        d_cpack(1),O1mat,n1,DEV_VAR(BS_blk(sb)%O_c),size(DEV_VAR(BS_blk(sb)%O_c),1))
+&                        d_cpack(1),O1mat,n1,DEV_VAR(BS_blk(sb)%O_c),&
+&                        size(DEV_VAR(BS_blk(sb)%O_c),1),size(DEV_VAR(BS_blk(sb)%O_c),2))
  enddo
  do i=1,ig2
    sb=g2_sb(i)
    call K_gather_batched(l_std_alg,nG,g2_n(i),d_ipack(g2_o(i)),d_ipack(o_iO2),d_ipack(o_p2),d_ipack(o_cj2),&
-&                        d_cpack(n1+1),O2mat,n2,DEV_VAR(BS_blk(sb)%O_c),size(DEV_VAR(BS_blk(sb)%O_c),1))
+&                        d_cpack(n1+1),O2mat,n2,DEV_VAR(BS_blk(sb)%O_c),&
+&                        size(DEV_VAR(BS_blk(sb)%O_c),1),size(DEV_VAR(BS_blk(sb)%O_c),2))
  enddo
  !
  ! W^T O1: the columns with the same W are contiguous
@@ -683,7 +685,7 @@ subroutine K_correlation_batched_chunk(l_std_alg,nG,n1,n2,ne,nTk,nTp,c_iO1,c_sb1
 end subroutine K_correlation_batched_chunk
 !
 !
-subroutine K_gather_batched(l_std_alg,nG,nl,lst,iO,p,cj,ph,Omat,ncol,O_c,ldO)
+subroutine K_gather_batched(l_std_alg,nG,nl,lst,iO,p,cj,ph,Omat,ncol,O_c,ldO,nO)
  !
  ! Columns lst(1:nl) of Omat(nG,ncol): O(G)=O_c(G',iO) rotated, with the phases, as done element by
  ! element in K_correlation_kernel_std (l_std_alg) and K_correlation_kernel_dir
@@ -694,9 +696,9 @@ subroutine K_gather_batched(l_std_alg,nG,nl,lst,iO,p,cj,ph,Omat,ncol,O_c,ldO)
  implicit none
  !
  logical,     intent(in) :: l_std_alg
- integer,     intent(in) :: nG,nl,ncol,ldO
- integer,     intent(in) DEV_ATTR :: lst(nl),iO(*),p(3,*),cj(*)
- complex(SP), intent(in) DEV_ATTR :: ph(*),O_c(ldO,*)
+ integer,     intent(in) :: nG,nl,ncol,ldO,nO
+ integer,     intent(in) DEV_ATTR :: lst(nl),iO(ncol),p(3,ncol),cj(ncol)
+ complex(SP), intent(in) DEV_ATTR :: ph(ncol),O_c(ldO,nO)
  complex(SP), intent(inout) DEV_ATTR :: Omat(nG,ncol)
  !
  integer     :: jj,c,g,i_g2,i_g2p,i_g3,i_g4
@@ -705,7 +707,7 @@ subroutine K_gather_batched(l_std_alg,nG,nl,lst,iO,p,cj,ph,Omat,ncol,O_c,ldO)
  if (l_std_alg) then
    !
    !DEV_ACC_DEBUG data present(lst,iO,p,cj,ph,O_c,Omat,G_m_G,g_rot)
-   !DEV_ACC parallel loop collapse(2) private(c,i_g2,i_g2p,val)
+   !DEV_ACC parallel loop collapse(2) private(c,i_g2,i_g2p,val) async
    !DEV_CUF kernel do(2) <<<*,*>>>
    !DEV_OMPGPU target map(DEV_PALLOC_M:lst,iO,p,cj,ph,O_c,Omat,G_m_G,g_rot)
    !DEV_OMPGPU teams loop collapse(2) private(c,i_g2,i_g2p,val)
@@ -726,7 +728,7 @@ subroutine K_gather_batched(l_std_alg,nG,nl,lst,iO,p,cj,ph,Omat,ncol,O_c,ldO)
  else
    !
    !DEV_ACC_DEBUG data present(lst,iO,p,O_c,Omat,G_m_G,g_rot)
-   !DEV_ACC parallel loop collapse(2) private(c,i_g3,i_g4)
+   !DEV_ACC parallel loop collapse(2) private(c,i_g3,i_g4) async
    !DEV_CUF kernel do(2) <<<*,*>>>
    !DEV_OMPGPU target map(DEV_PALLOC_M:lst,iO,p,O_c,Omat,G_m_G,g_rot)
    !DEV_OMPGPU teams loop collapse(2) private(c,i_g3,i_g4)
@@ -762,7 +764,7 @@ subroutine K_pwise_batched(nG,nc,O,A,W)
  integer :: c,g
  !
  !DEV_ACC_DEBUG data present(O,A,W)
- !DEV_ACC parallel loop collapse(2)
+ !DEV_ACC parallel loop collapse(2) async
  !DEV_CUF kernel do(2) <<<*,*>>>
  !DEV_OMPGPU target map(DEV_PALLOC_M:O,A,W)
  !DEV_OMPGPU teams loop collapse(2)
@@ -796,7 +798,7 @@ subroutine K_dot_batched(nG,ne,nTk,nTp,n1,n2,e_row,e_col,e_c1,e_c2,O2mat,Amat,H_
  complex(SP) :: v
  !
  !DEV_ACC_DEBUG data present(e_row,e_col,e_c1,e_c2,O2mat,Amat,H_g)
- !DEV_ACC parallel loop private(g,acc_r,acc_i,v)
+ !DEV_ACC parallel loop private(g,acc_r,acc_i,v) async
  !DEV_CUF kernel do(1) <<<*,*>>>
  !DEV_OMPGPU target map(DEV_PALLOC_M:e_row,e_col,e_c1,e_c2,O2mat,Amat,H_g)
  !DEV_OMPGPU teams loop private(g,acc_r,acc_i,v)

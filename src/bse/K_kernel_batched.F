@@ -59,7 +59,7 @@ subroutine K_exchange_batched(iq,mode,BS_n_g,BS_T_grp_k,BS_T_grp_p,H_x_batched)
  !
  ! S(G,k)=O_k(G)/q(G)^2
  !DEV_ACC_DEBUG data present(S_g,Ok_p,bare_qpg)
- !DEV_ACC parallel loop collapse(2)
+ !DEV_ACC parallel loop collapse(2) async
  !DEV_CUF kernel do(2) <<<*,*>>>
  !DEV_OMPGPU target map(DEV_PALLOC_M:S_g,Ok_p,bare_qpg)
  !DEV_OMPGPU teams loop collapse(2)
@@ -77,7 +77,7 @@ subroutine K_exchange_batched(iq,mode,BS_n_g,BS_T_grp_k,BS_T_grp_p,H_x_batched)
    call devxlib_xGEMM_gpu('C','N',nTk,nTp,BS_n_g,cONE,S_g,BS_n_g,Op_p,size(Op_p,1),cZERO,H_x_g,nTk)
    !
    !DEV_ACC_DEBUG data present(H_x_g)
-   !DEV_ACC parallel loop collapse(2)
+   !DEV_ACC parallel loop collapse(2) async
    !DEV_CUF kernel do(2) <<<*,*>>>
    !DEV_OMPGPU target map(DEV_PALLOC_M:H_x_g)
    !DEV_OMPGPU teams loop collapse(2)
@@ -94,7 +94,7 @@ subroutine K_exchange_batched(iq,mode,BS_n_g,BS_T_grp_k,BS_T_grp_p,H_x_batched)
    ! Hx = S^T O_p(-G)
    YAMBO_ALLOC_GPU(Pm_g,(BS_n_g,nTp))
    !DEV_ACC_DEBUG data present(Pm_g,Op_p,minus_G)
-   !DEV_ACC parallel loop collapse(2)
+   !DEV_ACC parallel loop collapse(2) async
    !DEV_CUF kernel do(2) <<<*,*>>>
    !DEV_OMPGPU target map(DEV_PALLOC_M:Pm_g,Op_p,minus_G)
    !DEV_OMPGPU teams loop collapse(2)
@@ -183,7 +183,7 @@ subroutine K_tddft_batched(mode,BS_n_g,BS_T_grp_k,BS_T_grp_p,H_tddft_batched)
      else
        !
        !DEV_ACC_DEBUG data present(Pm_g,Ok_p,minus_G)
-       !DEV_ACC parallel loop collapse(2)
+       !DEV_ACC parallel loop collapse(2) async
        !DEV_CUF kernel do(2) <<<*,*>>>
        !DEV_OMPGPU target map(DEV_PALLOC_M:Pm_g,Ok_p,minus_G)
        !DEV_OMPGPU teams loop collapse(2)
@@ -213,7 +213,7 @@ subroutine K_tddft_batched(mode,BS_n_g,BS_T_grp_k,BS_T_grp_p,H_tddft_batched)
  !
  ! conjg (coupling only) and 1/4pi
  !DEV_ACC_DEBUG data present(H_g)
- !DEV_ACC parallel loop collapse(2)
+ !DEV_ACC parallel loop collapse(2) async
  !DEV_CUF kernel do(2) <<<*,*>>>
  !DEV_OMPGPU target map(DEV_PALLOC_M:H_g)
  !DEV_OMPGPU teams loop collapse(2)

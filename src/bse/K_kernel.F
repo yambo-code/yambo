@@ -155,8 +155,10 @@ subroutine K_kernel(iq,Ken,Xk,q,X,Xw,W_bss)
  !
  call section('=',trim(section_title))
  !
- l_bs_exch=(any((/BS_res_K_exchange,BS_cpl_K_exchange/)).or.l_bs_fxc).and..not.(l_BS_magnons.and.n_sp_pol==2)
+ l_bs_exch=(any((/BS_res_K_exchange,BS_cpl_K_exchange/)).or.l_bs_fxc)
  l_bs_corr=(any((/BS_res_K_corr,BS_cpl_K_corr/)) .and. .not.l_bs_fxc)
+ ! Exchange is zero here: skip it, unless it is the only term (K=0 must be allocated and stored)
+ if (l_BS_magnons.and.n_sp_pol==2.and.(l_bs_corr.or.BS_K_is_ALDA)) l_bs_exch=.false.
  !
  ! Oscillators Setup
  !===================
